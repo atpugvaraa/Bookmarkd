@@ -131,8 +131,10 @@ rules above where they disagree:
   cover gets a deep page, a deep cover a bright one. Text is always at least 4.5:1. Screens that
   are not about one book stay in the warm cream range.
 - **The rail** (`BookRail`) has one mark per book, as long as the part read.
-- **Opening a book is the one big moment.** The cover opens, the reader takes over, and on the
-  way back it shuts and the bookmark slides to the new place. Nothing else animates by itself.
+- **Opening a book is the one big moment.** The book turns to face you, the cover opens and its
+  page grows until it is the screen, over the tab bar; only then does the reader fade in, on the
+  same paper. On the way back the page you were on shrinks into the book, it shuts, and the
+  bookmark slides to the new place (`BookStage`). Nothing else animates by itself.
 
 ## Reference points that were ruled out
 

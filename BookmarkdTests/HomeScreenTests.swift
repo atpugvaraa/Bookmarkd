@@ -200,6 +200,29 @@ struct BookSolidTests {
         #expect(tilt.yaw == -BookTilt.Angles.maximumYaw && tilt.pitch == BookTilt.Angles.maximumPitch)
     }
 
+    @Test("Fully open, the page is exactly the screen, wherever the book was")
+    func grows() {
+        let opened = BookOpening(progress: 1)
+        #expect(opened.facing == 1 && opened.growth == 1)
+
+        var book = solid(yaw: 0)
+        book.pitch = 0
+        book.roll = 0
+        book.centre = CGPoint(x: 150, y: 290)
+        book.growth = 1
+        book.screen = CGSize(width: 393, height: 852)
+        let page = book.projection(.front)
+        let first = CGPoint.zero.applying(page), last = CGPoint(x: 200, y: 300).applying(page)
+        #expect(abs(first.x) < 0.01 && abs(first.y) < 0.01)
+        #expect(abs(last.x - 393) < 0.01 && abs(last.y - 852) < 0.01)
+    }
+
+    @Test("At rest a book has not begun to open")
+    func atRest() {
+        let shut = BookOpening(progress: 0)
+        #expect(shut.coverAngle == 0 && shut.facing == 0 && shut.growth == 0)
+    }
+
     @Test("Let go, it settles on the nearer side")
     func settles() {
         #expect(BookSolid.restingTurn(near: BookSolid.restingYaw + 1) == 0)

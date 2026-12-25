@@ -7,6 +7,7 @@
 
 import ComposableArchitecture
 import Foundation
+import SwiftUI
 
 /// Where the reader is, reported by the page on screen.
 nonisolated struct ReaderPosition: Equatable, Sendable {
@@ -79,7 +80,8 @@ struct ReaderFeature {
             case versionToggled
             case appearanceChanged(ReaderAppearance)
             case activeChanged(Bool)
-            case closeTapped
+            /// Not animated when a book is waiting to take the page back.
+            case closeTapped(animated: Bool)
         }
         case view(View)
     }
@@ -160,9 +162,13 @@ struct ReaderFeature {
                 }
                 return .none
 
-            case .view(.closeTapped):
+            case let .view(.closeTapped(animated)):
                 logReading(&state)
-                return .run { _ in await dismiss() }
+                return .run { _ in
+                    var transaction = Transaction()
+                    transaction.disablesAnimations = !animated
+                    await dismiss(transaction: transaction)
+                }
             }
         }
     }

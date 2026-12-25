@@ -122,7 +122,10 @@ struct ReaderView: View {
 
     private var topBar: some View {
         HStack(spacing: 12) {
-            circleButton("xmark", label: "Close book") { send(.closeTapped) }
+            circleButton("xmark", label: "Close book") {
+                let isKept = BookStage.shared.keepPage(in: controller.screen?.viewIfLoaded?.window)
+                send(.closeTapped(animated: !isKept))
+            }
             Text(store.book.title)
                 .font(.subheadline.weight(.semibold))
                 .lineLimit(1)

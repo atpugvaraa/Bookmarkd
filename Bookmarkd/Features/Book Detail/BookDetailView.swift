@@ -33,18 +33,16 @@ struct BookDetailView: View {
             .startsBelowStatusBar()
             .tint(Color(palette.ink))
             .palette(of: store.book)
+            .readerTransitionSource(in: books)
         .onAppear { send(.onAppear) }
         .sheet(item: $openedSource) { source in
             SafariView(url: source.linkURL)
                 .ignoresSafeArea()
         }
-        .onChange(of: store.reader == nil) { _, isClosed in if isClosed { isBookOpen = false } }
         .bookImporter(isPresented: $isPickingFile) { send(.filePicked($0)) }
         .alert($store.scope(state: \.alert, action: \.alert))
-        .fullScreenCover(item: $store.scope(state: \.reader, action: \.reader)) { reader in
-            ReaderView(store: reader)
-                .navigationTransition(.zoom(sourceID: reader.book.id, in: books))
-                .interactiveDismissDisabled()
+        .fullScreenCover(item: $store.scope(state: \.reader, action: \.reader), onDismiss: { isBookOpen = false }) { reader in
+            ReaderView(store: reader).readerTransition(in: books)
         }
     }
 
@@ -72,9 +70,9 @@ struct BookDetailView: View {
                 entry: store.shelf[id: store.book.id],
                 timeRead: store.sessions.timeRead(in: store.book.id),
                 width: 196,
-                isOpen: isBookOpen
+                isOpen: isBookOpen,
+                onOpened: { send(.readTapped) }
             )
-            .bookTransitionSource(id: store.book.id, in: books)
             .frame(maxWidth: .infinity)
             .padding(.top, 28)
 
@@ -100,7 +98,7 @@ struct BookDetailView: View {
                     file: store.file,
                     isAdding: store.isAddingFile,
                     conversionProgress: store.conversionProgress[store.book.id],
-                    onRead: { openBook(isOpen: $isBookOpen) { send(.readTapped) } },
+                    onRead: { isBookOpen = true },
                     onAdd: { isPickingFile = true },
                     onStop: { send(.stopConversionTapped) },
                     onRetry: { send(.retryConversionTapped) }

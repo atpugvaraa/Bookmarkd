@@ -39,6 +39,7 @@ struct ContentView: View {
             }
         }
         .tint(Color(palette.ink))
+        .overlay { BookStageView() }
         .fullScreenCover(item: $store.scope(state: \.session, action: \.session)) { session in
             SessionView(store: session)
         }

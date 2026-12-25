@@ -18,20 +18,16 @@ struct HomeView: View {
     @Namespace private var books
     var body: some View {
         NavigationStack(path: $store.scope(state: \.path, action: \.path)) {
-            home
+            home.readerTransitionSource(in: books)
         } destination: { store in
             switch store.case {
             case let .bookDetail(store):
                 BookDetailView(store: store)
             }
         }
-        .onChange(of: store.reader == nil) { _, isClosed in if isClosed { openedID = nil } }
         .bookImporter(isPresented: $isPickingFile) { send(.filePicked($0)) }
-        .fullScreenCover(item: $store.scope(state: \.reader, action: \.reader)) { reader in
-            ReaderView(store: reader)
-                .navigationTransition(.zoom(sourceID: reader.book.id, in: books))
-                // Pulling down to scroll must never close the book.
-                .interactiveDismissDisabled()
+        .fullScreenCover(item: $store.scope(state: \.reader, action: \.reader), onDismiss: { openedID = nil }) { reader in
+            ReaderView(store: reader).readerTransition(in: books)
         }
     }
 
@@ -94,10 +90,10 @@ struct HomeView: View {
                 timeRead: store.sessions.timeRead(in: entry.id),
                 width: min(screen.width * 0.54, screen.height * 0.27, 340),
                 isOpen: openedID == entry.id,
+                onOpened: { send(.readTapped(entry.book)) },
                 followsPhone: entry.id == store.visiblePage?.id && store.path.isEmpty && store.activeSession == nil,
                 onTap: { send(.bookTapped(entry.book)) }
             )
-            .bookTransitionSource(id: entry.id, in: books)
             Spacer(minLength: 16)
             BookHeading(book: entry.book, lines: [entry.progressLine, readToday(entry)])
             actions(entry).padding(.top, 20)
@@ -122,10 +118,7 @@ struct HomeView: View {
         VStack(spacing: 10) {
             if entry.file != nil {
                 Button(entry.progressLine == nil ? "Start reading" : "Continue reading") {
-                    openBook(isOpen: Binding(
-                        get: { openedID == entry.id },
-                        set: { openedID = $0 ? entry.id : nil }
-                    )) { send(.readTapped(entry.book)) }
+                    openedID = entry.id
                 }
                 .buttonStyle(PrimaryButtonStyle())
             } else {

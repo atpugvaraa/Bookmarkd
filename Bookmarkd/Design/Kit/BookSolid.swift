@@ -24,6 +24,9 @@ nonisolated struct BookSolid {
     var opening: Double = 0
     /// Where the middle of the book sits in the view.
     var centre: CGPoint
+    /// How far the first page has grown to fill `screen`. Only true to shape once it faces you.
+    var growth: Double = 0
+    var screen: CGSize = .zero
 
     /// Held with the bottom left corner closest, so the spine and the foot of the pages show.
     static let restingYaw = 24 * Double.pi / 180
@@ -93,7 +96,15 @@ nonisolated struct BookSolid {
         var lens = CATransform3DIdentity
         lens.m34 = -1 / eye
         let seen = CATransform3DConcat(CATransform3DConcat(placed, turn), lens)
-        return ProjectionTransform(CATransform3DConcat(seen, CATransform3DMakeTranslation(centre.x, centre.y, 0)))
+        // The page is this much larger than life, being nearer than the middle of the book.
+        let nearness = eye / (eye - depth / 2)
+        func grown(_ from: CGFloat, _ to: CGFloat) -> CGFloat { from + (to - from) * growth }
+        let result = CATransform3DConcat(seen, CATransform3DMakeScale(
+            grown(1, screen.width / (size.width * nearness)), grown(1, screen.height / (size.height * nearness)), 1
+        ))
+        return ProjectionTransform(CATransform3DConcat(result, CATransform3DMakeTranslation(
+            grown(centre.x, screen.width / 2), grown(centre.y, screen.height / 2), 0
+        )))
     }
 
     /// False once the cover has swung far enough to show its inside.

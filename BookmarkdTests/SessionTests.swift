@@ -171,7 +171,7 @@ struct SessionTests {
         advance(minutes: 45)
         await store.send(.view(.activeChanged(true)))
         advance(minutes: 9.5)
-        await store.send(.view(.closeTapped))
+        await store.send(.view(.closeTapped(animated: true)))
 
         #expect(store.state.sessions.count == 1)
         #expect(store.state.sessions.first?.duration == 600)

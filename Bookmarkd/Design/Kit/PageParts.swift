@@ -68,25 +68,6 @@ private struct MutedInk: ViewModifier {
     }
 }
 
-extension View {
-    /// `matchedTransitionSource` cuts off whatever is drawn outside the view, and a book's
-    /// shadow is. This leaves room for it without moving anything.
-    func bookTransitionSource(id: Book.ID, in namespace: Namespace.ID) -> some View {
-        padding(100).matchedTransitionSource(id: id, in: namespace).padding(-100)
-    }
-}
-
-/// Swings the cover open, then goes on to the reader while it is still moving.
-func openBook(isOpen: Binding<Bool>, then read: @escaping () -> Void) {
-    guard !isOpen.wrappedValue else { return }
-    guard !UIAccessibility.isReduceMotionEnabled else { return read() }
-    isOpen.wrappedValue = true
-    Task {
-        try? await Task.sleep(for: .milliseconds(240))
-        read()
-    }
-}
-
 /// A book's name and the few facts under it, set like a title page: flush left, one size of
 /// quiet text below.
 struct BookHeading: View {

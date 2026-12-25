@@ -18,8 +18,10 @@ struct TurningBook: View {
     var entry: ShelfEntry?
     var timeRead: TimeInterval = 0
     var width: CGFloat
-    /// Swings the cover open, on the way into the reader.
+    /// Sends the book to the stage, to become the page you read, and brings it back.
     var isOpen = false
+    /// The page fills the screen: time for the reader.
+    var onOpened: () -> Void = {}
     /// Answers the phone being tilted. Only for the book being looked at.
     var followsPhone = true
     var onTap: (() -> Void)?
@@ -30,8 +32,9 @@ struct TurningBook: View {
     /// How far a finger has turned it since, in radians.
     @State private var drag: Double = 0
     @State private var isDragging = false
-    /// Held back while the book is open, so the bookmark slides to its new place as it shuts.
-    @State private var progress: Double?
+    @State private var id = UUID()
+    /// Not state: it changes with every scroll, and nothing is drawn from it.
+    @State private var place = Place()
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var height: CGFloat { width * (ratio ?? BookCover.knownRatio(of: book)) }
@@ -45,22 +48,23 @@ struct TurningBook: View {
             if let onTap { onTap() } else { turnOver() }
         } label: {
             PressableSolid(
-                book: book, entry: entry, timeRead: timeRead, progress: progress,
+                book: book, entry: entry, timeRead: timeRead, progress: BookHistory.progress(of: entry),
                 size: CGSize(width: width, height: height), depth: depth,
                 yaw: BookSolid.restingYaw + Double(turns) * .pi + drag,
-                isOpen: isOpen,
                 followsPhone: followsPhone && !isOpen && !reduceMotion,
                 ratio: $ratio
             )
         }
-        .onChange(of: Marker(isOpen: isOpen, progress: BookHistory.progress(of: entry)), initial: true) { old, new in
-            // A book opens from the front.
-            if new.isOpen, showsBack { withAnimation(.spring(duration: 0.5, bounce: 0.08)) { turns += 1 } }
-            guard !new.isOpen, progress != new.progress else { return }
-            withAnimation(old == new ? nil : .spring(duration: 0.7, bounce: 0.15).delay(old.isOpen ? 0.45 : 0)) {
-                progress = new.progress
-            }
+        .onGeometryChange(for: CGPoint.self) { geo in
+            let frame = geo.frame(in: .global)
+            return CGPoint(x: frame.midX, y: frame.midY)
+        } action: { centre in
+            place.centre = centre
+            BookStage.shared.move(id, to: centre)
         }
+        .onChange(of: isOpen) { _, isOpen in if isOpen { open() } else { BookStage.shared.close(id) } }
+        // It is on the stage instead.
+        .opacity(BookStage.shared.act?.owner == id ? 0 : 1)
         .buttonStyle(.book)
         .gesture(SidewaysPan(onChange: { x in
             isDragging = true
@@ -89,14 +93,26 @@ struct TurningBook: View {
 
     private var history: [String] { BookHistory.lines(entry: entry, timeRead: timeRead) }
 
+    private func open() {
+        guard !reduceMotion else { return onOpened() }
+        let tilt = BookTilt.shared.angles
+        BookStage.shared.open(.init(
+            owner: id, book: book, entry: entry, timeRead: timeRead,
+            size: CGSize(width: width, height: height), depth: depth, centre: place.centre,
+            yaw: BookSolid.restingYaw + (showsBack ? .pi : 0) + tilt.yaw, pitch: BookSolid.restingPitch + tilt.pitch,
+            onOpened: onOpened
+        ))
+        // A book is read from the front, and comes back that way up.
+        if showsBack { turns += 1 }
+    }
+
     private func turnOver() {
         withAnimation(reduceMotion ? .easeOut(duration: 0.2) : .spring(duration: 0.7, bounce: 0.18)) { turns += 1 }
     }
 }
 
-private struct Marker: Equatable {
-    var isOpen: Bool
-    var progress: Double?
+private final class Place {
+    var centre = CGPoint.zero
 }
 
 /// What the back cover says. Facts only, never a day missed.
@@ -130,25 +146,20 @@ private struct PressableSolid: View {
     let size: CGSize
     let depth: CGFloat
     let yaw: Double
-    let isOpen: Bool
     let followsPhone: Bool
     @Binding var ratio: CGFloat?
 
     @Environment(\.isBookPressed) private var isPressed
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    private var opening: Double {
-        if reduceMotion { return 0 }
-        return isOpen ? 2.2 : isPressed ? 0.22 : 0
-    }
-
     var body: some View {
+        let tilt = followsPhone ? BookTilt.shared.angles : .init()
         SolidFaces(
             book: book, entry: entry, timeRead: timeRead, progress: progress, size: size, depth: depth,
-            tilt: followsPhone ? BookTilt.shared.angles : .init(), yaw: yaw, opening: opening, ratio: $ratio
+            tilt: tilt.yaw, yaw: yaw, pitch: BookSolid.restingPitch + tilt.pitch,
+            opening: isPressed && !reduceMotion ? 0.14 : 0, ratio: $ratio
         )
         .modifier(WatchesTilt(isOn: followsPhone))
-        .animation(.spring(duration: 0.5, bounce: 0.08), value: isOpen)
         .animation(.spring(duration: 0.28, bounce: 0.1), value: isPressed)
     }
 }
@@ -172,16 +183,27 @@ private struct WatchesTilt: ViewModifier {
     }
 }
 
-private struct SolidFaces: View, Animatable {
+struct SolidFaces: View, Animatable {
+    /// The whole screen, for a book on its way to being a page.
+    struct Stage {
+        let screen: CGSize
+        let centre: CGPoint
+    }
+
     let book: Book
     let entry: ShelfEntry?
     let timeRead: TimeInterval
     let progress: Double?
     let size: CGSize
     let depth: CGFloat
+    var stage: Stage?
+    /// What the open page shows while it is large.
+    var lastPage: UIImage?
     /// Kept out of the animation, which would otherwise restart sixty times a second.
-    let tilt: BookTilt.Angles
+    var tilt: Double = 0
     var yaw: Double
+    let pitch: Double
+    /// See `BookOpening`.
     var opening: Double
     @Binding var ratio: CGFloat?
 
@@ -194,14 +216,21 @@ private struct SolidFaces: View, Animatable {
     }
 
     /// Room for corners that swing closer.
-    private var frame: CGSize { CGSize(width: size.width * 1.24, height: size.height * 1.16) }
+    private var frame: CGSize { stage?.screen ?? CGSize(width: size.width * 1.24, height: size.height * 1.16) }
+
+    private var solid: BookSolid {
+        let opened = BookOpening(progress: opening)
+        let facing = stage == nil ? 0 : opened.facing
+        return BookSolid(
+            size: size, depth: depth, yaw: (yaw + tilt) * (1 - facing), pitch: pitch * (1 - facing),
+            roll: BookSolid.restingRoll * (1 - facing), opening: opened.coverAngle,
+            centre: stage?.centre ?? CGPoint(x: frame.width / 2, y: frame.height / 2),
+            growth: stage == nil ? 0 : opened.growth, screen: frame
+        )
+    }
 
     var body: some View {
-        let solid = BookSolid(
-            size: size, depth: depth, yaw: yaw + tilt.yaw,
-            pitch: BookSolid.restingPitch + tilt.pitch, roll: BookSolid.restingRoll, opening: opening,
-            centre: CGPoint(x: frame.width / 2, y: frame.height * 0.5)
-        )
+        let solid = solid
         ZStack(alignment: .topLeading) {
             face(.top, of: solid) { PageStack(isAcross: true) }
             face(.bottom, of: solid) { PageStack(isAcross: true) }
@@ -249,6 +278,13 @@ private struct SolidFaces: View, Animatable {
                     .font(.custom(BookmarkdFont.displayName, fixedSize: size.width * 0.07))
                     .foregroundStyle(Color(hex: reader.theme.text).opacity(0.7))
                     .padding(.bottom, size.height * 0.05)
+                    // Gone before the page stretches enough to show.
+                    .opacity(1 - min(BookOpening(progress: opening).growth * 2.5, 1))
+            }
+        }
+        .overlay {
+            if let lastPage {
+                Image(uiImage: lastPage).resizable().opacity(min(BookOpening(progress: opening).growth * 1.5, 1))
             }
         }
     }
