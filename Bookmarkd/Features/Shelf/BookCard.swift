@@ -104,7 +104,7 @@ struct BookCard: View {
         Color.cloth.overlay(alignment: .topLeading) {
             VStack(alignment: .leading, spacing: width * 0.05) {
                 Text(book.title)
-                    .font(.custom(FontChoice.displayName, fixedSize: max(titleSize, 6)))
+                    .font(.custom(BookmarkdFont.displayName, fixedSize: max(titleSize, 6)))
                     .lineLimit(5)
                 Text(book.authorDisplay)
                     .font(.system(size: max(width * 0.07, 5)))

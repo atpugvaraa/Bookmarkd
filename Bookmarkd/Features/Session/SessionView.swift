@@ -146,7 +146,7 @@ private struct QuietButtonStyle: ButtonStyle {
 
 #Preview {
     SessionView(
-        store: Store(initialState: SessionFeature.State(book: SampleLibrary.entries[0].book)) {
+        store: Store(initialState: SessionFeature.State(book: Book(id: "1", title: "Normal People", authors: ["Sally Rooney"], pageCount: 304))) {
             SessionFeature()
         }
     )

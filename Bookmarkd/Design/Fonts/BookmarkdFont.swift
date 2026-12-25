@@ -5,45 +5,24 @@
 //  Created by Aarav Gupta on 25/07/26.
 //
 
+import CoreText
 import SwiftUI
 
-/// The app's type ramp. Every screen reads these rather than naming a face directly, so the
-/// choice made in the font lab propagates everywhere at once and no design hard-codes a face.
-///
-/// The two roles are chosen separately because the winner is likely a pairing: a face with
-/// enough character to carry a book title at 28pt is often the wrong one for a 12pt streak
-/// label. Until a face is picked, both fall back to the system rounded face.
+/// Titles are set in Basteleur, everything else in the system face.
 enum BookmarkdFont {
-    /// Headlines, book titles, anything with voice.
-    static func display(
-        _ size: CGFloat,
-        _ weight: Font.Weight = .semibold,
-        relativeTo style: Font.TextStyle = .body
-    ) -> Font {
-        font(named: FontChoice.displayName, size: size, weight: weight, relativeTo: style)
+    static let displayName = "Basteleur-Moonlight"
+
+    static func display(_ size: CGFloat, relativeTo style: Font.TextStyle) -> Font {
+        .custom(displayName, size: size, relativeTo: style)
     }
 
-    /// Body copy, labels, anything read in quantity.
-    static func body(
-        _ size: CGFloat,
-        _ weight: Font.Weight = .regular,
-        relativeTo style: Font.TextStyle = .body
-    ) -> Font {
-        font(named: FontChoice.bodyName, size: size, weight: weight, relativeTo: style)
-    }
-
-    /// The candidates are single-weight faces, so `weight` only reaches the system fallback.
-    /// Asking SwiftUI to fake a bold from a face that has none produces smeared outlines, and
-    /// hierarchy in these designs comes from size, colour and spacing instead.
-    private static func font(
-        named name: String?,
-        size: CGFloat,
-        weight: Font.Weight,
-        relativeTo style: Font.TextStyle
-    ) -> Font {
-        guard let name, !name.isEmpty else {
-            return .system(size: size, weight: weight, design: .rounded)
+    /// The app has no `Info.plist` to list fonts in, so the face is registered at launch.
+    static func register() {
+        guard let url = Bundle.main.url(forResource: displayName, withExtension: "otf"),
+              CTFontManagerRegisterFontsForURL(url as CFURL, .process, nil)
+        else {
+            assertionFailure("Basteleur is missing, so titles would silently use the system face.")
+            return
         }
-        return .custom(name, size: size, relativeTo: style)
     }
 }

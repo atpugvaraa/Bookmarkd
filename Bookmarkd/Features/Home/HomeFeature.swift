@@ -13,25 +13,17 @@ struct HomeFeature {
     @ObservableState
     struct State: Equatable {
         @Shared(.shelf) var shelf
-        @Shared(.usesSampleLibrary) var usesSampleLibrary
         @Shared(.sessions) var sessions
         @Shared(.activeSession) var activeSession
         var path = StackState<BookRoute.State>()
         @Presents var reader: ReaderFeature.State?
 
-        /// What the screen shows. During design exploration this can be the sample library
-        /// instead of the real shelf — reading a different array, never writing to disk, so
-        /// a real library is never at risk.
-        var entries: [ShelfEntry] {
-            usesSampleLibrary ? SampleLibrary.entries : Array(shelf)
-        }
-
         var currentlyReading: [ShelfEntry] {
-            entries.filter { $0.status == .reading }
+            shelf.filter { $0.status == .reading }
         }
 
         var recentlyAdded: [ShelfEntry] {
-            Array(entries.sorted { $0.dateAdded > $1.dateAdded }.prefix(10))
+            Array(shelf.sorted { $0.dateAdded > $1.dateAdded }.prefix(10))
         }
 
         /// The book Home opens on: the one last read, or the newest when nothing is started.
@@ -48,7 +40,7 @@ struct HomeFeature {
             recentlyAdded.filter { $0.id != leadEntry?.id && $0.status != .reading }
         }
 
-        /// The book the habit-oriented designs foreground.
+        /// The book being read, by when it was last touched.
         var activeEntry: ShelfEntry? {
             currentlyReading.max { $0.dateUpdated < $1.dateUpdated }
         }

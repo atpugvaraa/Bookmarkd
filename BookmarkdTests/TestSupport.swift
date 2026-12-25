@@ -60,10 +60,6 @@ func withShelf<T>(
     } operation: {
         @Shared(.shelf) var shelf: IdentifiedArrayOf<ShelfEntry>
         $shelf.withLock { $0 = IdentifiedArray(uniqueElements: entries) }
-        // Design exploration ships with the sample library on by default. Tests must exercise
-        // the real shelf, or every Home assertion silently reads twelve fixture books instead.
-        @Shared(.usesSampleLibrary) var usesSampleLibrary
-        $usesSampleLibrary.withLock { $0 = false }
         return try body()
     }
 }
@@ -81,10 +77,6 @@ func withShelf<T>(
     } operation: {
         @Shared(.shelf) var shelf: IdentifiedArrayOf<ShelfEntry>
         $shelf.withLock { $0 = IdentifiedArray(uniqueElements: entries) }
-        // Design exploration ships with the sample library on by default. Tests must exercise
-        // the real shelf, or every Home assertion silently reads twelve fixture books instead.
-        @Shared(.usesSampleLibrary) var usesSampleLibrary
-        $usesSampleLibrary.withLock { $0 = false }
         return try await body()
     }
 }
