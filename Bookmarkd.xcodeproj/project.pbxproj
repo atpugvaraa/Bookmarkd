@@ -31,9 +31,22 @@
 		77A000092FE0000000000009 /* BookmarkdTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = BookmarkdTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
+/* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
+		77B000502FF0000000000050 /* Exceptions for "Bookmarkd" folder in "Bookmarkd" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				"Design/DESIGN-NOTES.md",
+			);
+			target = 77572FCA2FD85CA500AD56DB /* Bookmarkd */;
+		};
+/* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
+
 /* Begin PBXFileSystemSynchronizedRootGroup section */
 		77572FCD2FD85CA500AD56DB /* Bookmarkd */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+				77B000502FF0000000000050 /* Exceptions for "Bookmarkd" folder in "Bookmarkd" target */,
+			);
 			path = Bookmarkd;
 			sourceTree = "<group>";
 		};
