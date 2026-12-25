@@ -13,6 +13,7 @@ import SwiftUI
 struct ShelfView: View {
     @Bindable var store: StoreOf<ShelfFeature>
     @State private var scrollOffset: CGFloat = 0
+    @State private var isPickingFile = false
 
     var body: some View {
         NavigationStack(path: $store.scope(state: \.path, action: \.path)) {
@@ -32,6 +33,8 @@ struct ShelfView: View {
                 BookDetailView(store: store)
             }
         }
+        .bookImporter(isPresented: $isPickingFile) { send(.filePicked($0)) }
+        .alert($store.scope(state: \.alert, action: \.alert))
     }
 
     private var content: some View {
@@ -45,6 +48,33 @@ struct ShelfView: View {
     }
 
     private var filterBar: some View {
+        HStack(spacing: 0) {
+            filterChips
+            importButton
+        }
+    }
+
+    private var importButton: some View {
+        Button {
+            isPickingFile = true
+        } label: {
+            Group {
+                if store.isImporting {
+                    ProgressView().tint(.highlight)
+                } else {
+                    Image(systemName: "plus").fontWeight(.semibold)
+                }
+            }
+            .foregroundStyle(.highlight)
+            .frame(width: 44, height: 44)
+            .contentShape(Rectangle())
+        }
+        .disabled(store.isImporting)
+        .accessibilityLabel(store.isImporting ? "Adding your book" : "Add an EPUB or PDF")
+        .padding(.trailing, 8)
+    }
+
+    private var filterChips: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 8) {
                 filterChip(label: "All", isSelected: store.selectedFilter == nil) {
@@ -100,12 +130,23 @@ struct ShelfView: View {
             Text(store.selectedFilter == nil ? "Your shelf is empty" : "Nothing here yet")
                 .font(.headline)
                 .foregroundStyle(.highlight)
-            Text("Search for books and add them to your shelf")
+            Text("Search for books, or bring in an EPUB or PDF of your own")
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
+            if store.selectedFilter == nil {
+                Button("Add an EPUB or PDF") { isPickingFile = true }
+                    .fontWeight(.semibold)
+                    .foregroundStyle(.accent)
+                    .padding(.horizontal, 20)
+                    .padding(.vertical, 12)
+                    .background(.highlight, in: .capsule)
+                    .disabled(store.isImporting)
+                    .padding(.top, 8)
+            }
         }
         .frame(maxWidth: .infinity)
+        .padding(.horizontal, 32)
         .padding(.top, 60)
     }
 }

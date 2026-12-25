@@ -27,7 +27,7 @@ struct Cover: View {
     private var height: CGFloat { width * ratio }
 
     var body: some View {
-        KFImage(book.coverURL)
+        KFImage(book.displayCoverURL)
             .resizable()
             .placeholder { _ in placeholder }
             .aspectRatio(contentMode: .fill)
@@ -69,7 +69,7 @@ struct CoverFill: View {
     @Environment(\.theme) private var theme
 
     var body: some View {
-        KFImage(book.coverURL)
+        KFImage(book.displayCoverURL)
             .resizable()
             .placeholder { _ in theme.palette.material.opacity(0.5) }
             .aspectRatio(contentMode: .fill)

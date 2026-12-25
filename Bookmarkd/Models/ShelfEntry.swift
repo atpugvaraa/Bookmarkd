@@ -17,6 +17,8 @@ nonisolated struct ShelfEntry: Identifiable, Equatable, Codable, Sendable {
     var totalPages: Int?
     var dateAdded: Date
     var dateUpdated: Date
+    /// The user's own copy, when they have imported one. Optional so older shelves still load.
+    var file: BookFile?
     
     /// - Parameter now: injected rather than read from the clock so shelf edits are testable.
     init(book: Book, status: ShelfStatus, now: Date) {

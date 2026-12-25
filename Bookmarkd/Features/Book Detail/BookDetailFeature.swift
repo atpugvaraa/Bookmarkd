@@ -21,6 +21,14 @@ struct BookDetailFeature {
         var sources: IdentifiedArrayOf<BookSource> = []
         var pendingSourceCount = 0
 
+        var isAddingFile = false
+        @Presents var alert: AlertState<Action.Alert>?
+        @Presents var reader: ReaderFeature.State?
+        @Shared(.conversionProgress) var conversionProgress
+
+        /// The user's own copy of this book, if they have added one.
+        var file: BookFile? { shelf[id: book.id]?.file }
+
         var isLoadingSources: Bool { pendingSourceCount > 0 }
 
         /// Grouped for display, always free → borrow → buy. Empty groups are omitted.
@@ -59,9 +67,19 @@ struct BookDetailFeature {
             case onAppear
             case statusSelected(ShelfStatus)
             case removeTapped
+            case filePicked(URL)
+            case readTapped
+            case stopConversionTapped
+            case retryConversionTapped
             case backTapped
         }
+        enum Alert: Equatable {
+            case removeConfirmed
+        }
         case view(View)
+        case importResponse(Result<ImportedBook, any Error>)
+        case alert(PresentationAction<Alert>)
+        case reader(PresentationAction<ReaderFeature.Action>)
         case detailResponse(Result<BookDetail, any Error>)
         case sourcesResponse(Result<[BookSource], any Error>)
     }
@@ -73,12 +91,16 @@ struct BookDetailFeature {
     @Dependency(\.openLibraryClient) var openLibrary
     @Dependency(\.gutendexClient) var gutendex
     @Dependency(\.standardEbooksClient) var standardEbooks
+    @Dependency(\.bookFileClient) var bookFiles
 
     var body: some Reducer<State, Action> {
         Reduce { state, action in
             switch action {
             case .view(.onAppear):
                 let book = state.book
+                // A book known only from the user's own file has no catalogue record to fetch,
+                // and nobody needs a link to buy what they already have.
+                guard !book.isImported else { return .none }
                 var effects: [Effect<Action>] = []
 
                 if state.detail == nil, !state.isLoadingDetail {
@@ -154,13 +176,88 @@ struct BookDetailFeature {
                 return .none
 
             case .view(.removeTapped):
+                guard state.file != nil else { return remove(&state) }
+                state.alert = AlertState {
+                    TextState("Remove this book?")
+                } actions: {
+                    ButtonState(role: .destructive, action: .removeConfirmed) {
+                        TextState("Remove")
+                    }
+                    ButtonState(role: .cancel) {
+                        TextState("Cancel")
+                    }
+                } message: {
+                    TextState("The copy in Bookmarkd and your place in it will be deleted. The file you added it from is not touched.")
+                }
+                return .none
+
+            case .alert(.presented(.removeConfirmed)):
+                return remove(&state)
+
+            case let .view(.filePicked(url)):
+                state.isAddingFile = true
+                return .run { send in
+                    await send(.importResponse(Result { try await bookFiles.importFile(url) }))
+                }
+
+            case let .importResponse(.success(imported)):
+                state.isAddingFile = false
+                let book = state.book, now = date.now
+                if let owner = state.shelf.first(where: { $0.file?.contentHash == imported.file.contentHash }) {
+                    if owner.id != book.id {
+                        state.alert = AlertState {
+                            TextState("Already on your shelf")
+                        } message: {
+                            TextState("You added this file as “\(owner.book.title)”.")
+                        }
+                    }
+                    return .none
+                }
+                state.$shelf.withLock { _ = $0.attach(imported.file, to: book, now: now) }
+                return .none
+
+            case let .importResponse(.failure(error)):
+                state.isAddingFile = false
+                state.alert = .importFailed(error)
+                return .none
+
+            case .view(.readTapped):
+                guard state.file != nil else { return .none }
+                state.reader = ReaderFeature.State(book: state.book)
+                return .none
+
+            case .view(.stopConversionTapped):
                 let id = state.book.id
-                state.$shelf.withLock { _ = $0.remove(id: id) }
+                state.$shelf.withLock { $0[id: id]?.file?.conversion = .stopped }
+                return .none
+
+            case .view(.retryConversionTapped):
+                let id = state.book.id
+                state.$shelf.withLock {
+                    $0[id: id]?.file?.conversion = .pending
+                    $0[id: id]?.file?.conversionAttempts = nil
+                }
+                return .none
+
+            case .alert, .reader:
                 return .none
 
             case .view(.backTapped):
                 return .run { _ in await dismiss() }
             }
+        }
+        .ifLet(\.$alert, action: \.alert)
+        .ifLet(\.$reader, action: \.reader) { ReaderFeature() }
+    }
+
+    private func remove(_ state: inout State) -> Effect<Action> {
+        let book = state.book, file = state.file
+        state.$shelf.withLock { _ = $0.remove(id: book.id) }
+        guard let file else { return .none }
+        return .run { _ in
+            await bookFiles.delete(file)
+            // Without its file there is nothing left of an imported book to show.
+            if book.isImported { await dismiss() }
         }
     }
 

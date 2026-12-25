@@ -22,6 +22,23 @@ extension SharedKey where Self == FileStorageKey<IdentifiedArrayOf<ShelfEntry>>.
     }
 }
 
+extension SharedKey where Self == InMemoryKey<[Book.ID: Double]>.Default {
+    /// How far each running PDF conversion has got, 0 to 1. Gone on relaunch, when the
+    /// conversion itself starts over.
+    static var conversionProgress: Self {
+        Self[.inMemory("conversionProgress"), default: [:]]
+    }
+}
+
+extension SharedKey where Self == FileStorageKey<ReaderAppearance>.Default {
+    static var readerAppearance: Self {
+        Self[
+            .fileStorage(.applicationSupportDirectory.appending(component: "reader-appearance.json")),
+            default: ReaderAppearance()
+        ]
+    }
+}
+
 extension SharedKey where Self == InMemoryKey<[String: [BookSource]]>.Default {
     /// Source results per `Book.id`, for this launch only.
     ///

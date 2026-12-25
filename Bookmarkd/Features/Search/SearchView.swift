@@ -105,7 +105,7 @@ struct SearchView: View {
 
     private func resultRow(_ book: Book) -> some View {
         HStack(spacing: 12) {
-            KFImage(book.coverURL)
+            KFImage(book.displayCoverURL)
                 .resizable()
                 .placeholder { _ in
                     RoundedRectangle(cornerRadius: 4)

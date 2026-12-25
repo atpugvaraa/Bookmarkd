@@ -214,7 +214,7 @@ extension SharedKey where Self == AppStorageKey<Bool>.Default {
     /// Non-destructive: this only changes which array a view reads. `shelf.json` on disk is
     /// never written to, so a real library is never at risk during design work.
     static var usesSampleLibrary: Self {
-        Self[.appStorage("designSampleLibrary"), default: true]
+        Self[.appStorage("designSampleLibrary"), default: false]
     }
 
     /// Hides the floating pill so a design can be judged with genuinely zero chrome.

@@ -39,8 +39,12 @@ struct ContentView: View {
             }
         }
         .onAppear { send(.onAppear) }
+        // An EPUB or PDF opened or shared into the app from somewhere else.
+        .onOpenURL { send(.fileOpened($0)) }
+        #if DEBUG
         // Development-only chrome for comparing screen designs on device.
         .overlay(alignment: .bottomTrailing) { DesignLabOverlay() }
+        #endif
     }
 }
 	

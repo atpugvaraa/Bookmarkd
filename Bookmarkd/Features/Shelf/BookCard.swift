@@ -29,7 +29,7 @@ struct BookCard: View {
                 .stroke(.black, lineWidth: 0.3)
                 .offset(x: 1, y: -1)
             
-            KFImage(book.coverURL)
+            KFImage(book.displayCoverURL)
                 .resizable()
                 .placeholder { _ in
                     Rectangle()

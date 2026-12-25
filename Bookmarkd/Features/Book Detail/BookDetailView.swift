@@ -12,10 +12,11 @@ import SwiftUI
 
 @ViewAction(for: BookDetailFeature.self)
 struct BookDetailView: View {
-    let store: StoreOf<BookDetailFeature>
+    @Bindable var store: StoreOf<BookDetailFeature>
     @State private var scrollOffset: CGFloat = 0
     @State private var isDescriptionExpanded = false
     @State private var openedSource: BookSource?
+    @State private var isPickingFile = false
 
     var body: some View {
         NavigationBarView(
@@ -33,6 +34,11 @@ struct BookDetailView: View {
         .sheet(item: $openedSource) { source in
             SafariView(url: source.linkURL)
                 .ignoresSafeArea()
+        }
+        .bookImporter(isPresented: $isPickingFile) { send(.filePicked($0)) }
+        .alert($store.scope(state: \.alert, action: \.alert))
+        .fullScreenCover(item: $store.scope(state: \.reader, action: \.reader)) { store in
+            ReaderView(store: store)
         }
     }
 
@@ -60,13 +66,26 @@ struct BookDetailView: View {
                 }
             }
 
-            shelfSection
+            VStack(spacing: 10) {
+                BookFileSection(
+                    file: store.file,
+                    isAdding: store.isAddingFile,
+                    conversionProgress: store.conversionProgress[store.book.id],
+                    onRead: { send(.readTapped) },
+                    onAdd: { isPickingFile = true },
+                    onStop: { send(.stopConversionTapped) },
+                    onRetry: { send(.retryConversionTapped) }
+                )
+                shelfSection
+            }
 
-            SourcesSection(
-                groups: store.sourcesByKind,
-                isLoading: store.isLoadingSources,
-                onSelect: { openedSource = $0 }
-            )
+            if !store.book.isImported {
+                SourcesSection(
+                    groups: store.sourcesByKind,
+                    isLoading: store.isLoadingSources,
+                    onSelect: { openedSource = $0 }
+                )
+            }
 
             if let description = store.detail?.description, !description.isEmpty {
                 descriptionSection(description)
@@ -84,7 +103,7 @@ struct BookDetailView: View {
     }
 
     private var cover: some View {
-        KFImage(store.book.coverURL)
+        KFImage(store.book.displayCoverURL)
             .resizable()
             .placeholder { _ in
                 RoundedRectangle(cornerRadius: 8)
