@@ -15,19 +15,14 @@ import SwiftUI
 struct BookCard: View {
     let book: Book
     var width: CGFloat = 130
+    /// Share read, for the bookmark. Nil for none.
+    var progress: Double?
 
-    @State private var loadedRatio: CGFloat?
+    @State private var ratio: CGFloat?
     @Environment(\.isBookPressed) private var isPressed
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    /// Height over width, remembered so a book already seen never changes size on screen.
-    private static var ratios: [URL: CGFloat] = [:]
-
-    private var ratio: CGFloat {
-        loadedRatio ?? book.displayCoverURL.flatMap { Self.ratios[$0] } ?? 1.5
-    }
-
-    private var height: CGFloat { width * ratio }
+    private var height: CGFloat { width * (ratio ?? BookCover.knownRatio(of: book)) }
     private var depth: CGFloat { width * Self.thickness(pageCount: book.pageCount) }
 
     /// Share of the width: slim at 100 pages, thickest from 800 up.
@@ -43,7 +38,7 @@ struct BookCard: View {
             Rectangle()
                 .fill(Color.pageEdge)
                 .frame(width: width, height: height)
-            cover
+            BookCover(book: book, size: CGSize(width: width, height: height), progress: progress, ratio: $ratio)
                 .rotation3DEffect(
                     .degrees(isPressed && !reduceMotion ? -16 : 0),
                     axis: (x: 0, y: 1, z: 0),
@@ -57,24 +52,51 @@ struct BookCard: View {
         .shadow(color: .highlight.opacity(0.26), radius: width * 0.09, x: width * 0.05, y: width * 0.07)
         .animation(.spring(duration: 0.28, bounce: 0.1), value: isPressed)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(book.authors.isEmpty ? book.title : "\(book.title), \(book.authorDisplay)")
+        .accessibilityLabel(Self.label(for: book))
     }
 
-    private var cover: some View {
+    static func label(for book: Book) -> String {
+        book.authors.isEmpty ? book.title : "\(book.title), \(book.authorDisplay)"
+    }
+}
+
+/// The front of a book: its art, or its title on cloth, with the groove where the cover folds.
+struct BookCover: View {
+    let book: Book
+    let size: CGSize
+    var progress: Double?
+    /// Set once the art has loaded and its shape is known.
+    @Binding var ratio: CGFloat?
+
+    private var width: CGFloat { size.width }
+
+    /// Height over width, remembered so a book already seen never changes size on screen.
+    private static var ratios: [URL: CGFloat] = [:]
+
+    static func knownRatio(of book: Book) -> CGFloat {
+        book.displayCoverURL.flatMap { ratios[$0] } ?? 1.5
+    }
+
+    var body: some View {
         KFImage(book.displayCoverURL)
             .onSuccess { result in
-                let size = result.image.size
-                guard size.width > 0, let url = book.displayCoverURL else { return }
-                let ratio = min(max(size.height / size.width, 1.25), 1.7)
-                Self.ratios[url] = ratio
-                loadedRatio = ratio
+                let art = result.image.size
+                guard art.width > 0, let url = book.displayCoverURL else { return }
+                let loaded = min(max(art.height / art.width, 1.25), 1.7)
+                Self.ratios[url] = loaded
+                ratio = loaded
             }
-            .placeholder { _ in clothCover.frame(width: width, height: height) }
+            .placeholder { _ in clothCover.frame(width: width, height: size.height) }
             .resizable()
             .aspectRatio(contentMode: .fill)
-            .frame(width: width, height: height)
+            .frame(width: width, height: size.height)
             .clipped()
             .overlay(alignment: .leading) { hinge }
+            .overlay(alignment: .topTrailing) {
+                Bookmark(length: progress ?? 0)
+                    .frame(width: width * 0.075)
+                    .padding(.trailing, width * 0.1)
+            }
     }
 
     /// The groove where a hardback's cover folds.
@@ -115,6 +137,36 @@ struct BookCard: View {
             .multilineTextAlignment(.leading)
             .padding(.leading, width * 0.14)
             .padding([.trailing, .top], width * 0.09)
+        }
+    }
+}
+
+/// A ribbon hanging down the cover, as long as the part of the book already read.
+private struct Bookmark: View, Animatable {
+    /// 0 to 1. Zero is no bookmark.
+    var length: Double
+    @Environment(\.palette) private var palette
+
+    var animatableData: Double {
+        get { length }
+        set { length = newValue }
+    }
+
+    var body: some View {
+        GeometryReader { geo in
+            let notch = geo.size.width * 0.55
+            // Never so short that it stops looking like a bookmark.
+            let end = length > 0 ? max(geo.size.height * length, geo.size.width * 1.7) : 0
+            Path { path in
+                guard end > 0 else { return }
+                path.addLines([
+                    .zero, CGPoint(x: geo.size.width, y: 0), CGPoint(x: geo.size.width, y: end),
+                    CGPoint(x: geo.size.width / 2, y: end - notch), CGPoint(x: 0, y: end)
+                ])
+                path.closeSubpath()
+            }
+            .fill(Color(palette.bookmark))
+            .shadow(color: .black.opacity(0.35), radius: 1.2, x: 0.5, y: 0.8)
         }
     }
 }

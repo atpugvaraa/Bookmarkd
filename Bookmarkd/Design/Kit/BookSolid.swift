@@ -1,0 +1,111 @@
+//
+//  BookSolid.swift
+//  Bookmarkd
+//
+//  Created by Aarav Gupta on 25/12/26.
+//
+
+import SwiftUI
+
+/// A book as a box in space: where each face lands on screen, and whether it can be seen.
+///
+/// Faces share one eye point, which is what makes them meet at the corners. SwiftUI's own
+/// `rotation3DEffect` gives every view its own.
+nonisolated struct BookSolid {
+    enum Face: CaseIterable { case top, bottom, spine, pages, front, back }
+
+    var size: CGSize
+    var depth: CGFloat
+    /// Radians. At zero the front cover faces the reader; positive swings its left side closer.
+    var yaw: Double
+    var pitch: Double
+    var roll: Double
+    /// How far the front cover is lifted, in radians.
+    var opening: Double = 0
+    /// Where the middle of the book sits in the view.
+    var centre: CGPoint
+
+    /// Tilted so the pages show along the top and right, like `BookCard`.
+    static let restingYaw = -24 * Double.pi / 180
+    static let restingPitch = -13 * Double.pi / 180
+    static let restingRoll = -2.5 * Double.pi / 180
+
+    private var eye: CGFloat { size.height * 3.6 }
+
+    private var turn: CATransform3D {
+        var result = CATransform3DMakeRotation(yaw, 0, 1, 0)
+        result = CATransform3DConcat(result, CATransform3DMakeRotation(pitch, 1, 0, 0))
+        return CATransform3DConcat(result, CATransform3DMakeRotation(roll, 0, 0, 1))
+    }
+
+    func faceSize(_ face: Face) -> CGSize {
+        switch face {
+        case .front, .back: size
+        case .spine, .pages: CGSize(width: depth, height: size.height)
+        case .top, .bottom: CGSize(width: size.width, height: depth)
+        }
+    }
+
+    /// Carries a face from flat, centred on the origin, to its side of the box.
+    private func placement(_ face: Face) -> CATransform3D {
+        let (w, h, d) = (size.width / 2, size.height / 2, depth / 2)
+        func place(_ angle: Double, _ x: CGFloat, _ y: CGFloat, _ move: CATransform3D) -> CATransform3D {
+            CATransform3DConcat(CATransform3DMakeRotation(angle, x, y, 0), move)
+        }
+        switch face {
+        case .front: return CATransform3DMakeTranslation(0, 0, d)
+        case .back: return place(.pi, 0, 1, CATransform3DMakeTranslation(0, 0, -d))
+        case .pages: return place(.pi / 2, 0, 1, CATransform3DMakeTranslation(w, 0, 0))
+        case .spine: return place(-.pi / 2, 0, 1, CATransform3DMakeTranslation(-w, 0, 0))
+        case .top: return place(.pi / 2, 1, 0, CATransform3DMakeTranslation(0, -h, 0))
+        case .bottom: return place(-.pi / 2, 1, 0, CATransform3DMakeTranslation(0, h, 0))
+        }
+    }
+
+    /// The direction a face looks once the book is turned. `z` is toward the reader.
+    func normal(_ face: Face) -> SIMD3<Double> {
+        let m = CATransform3DConcat(placement(face), turn)
+        return SIMD3(m.m31, m.m32, m.m33)
+    }
+
+    func isVisible(_ face: Face) -> Bool {
+        let m = CATransform3DConcat(placement(face), turn)
+        let toEye = SIMD3(-m.m41, -m.m42, eye - m.m43)
+        return (normal(face) * toEye).sum() > 0
+    }
+
+    func projection(_ face: Face) -> ProjectionTransform {
+        let flat = faceSize(face)
+        return project(CATransform3DConcat(CATransform3DMakeTranslation(-flat.width / 2, -flat.height / 2, 0), placement(face)))
+    }
+
+    /// The front cover itself, which swings on the spine. `.front` is the first page under it.
+    var coverProjection: ProjectionTransform {
+        var hinge = CATransform3DMakeTranslation(0, -size.height / 2, 0)
+        hinge = CATransform3DConcat(hinge, CATransform3DMakeRotation(-opening, 0, 1, 0))
+        return project(CATransform3DConcat(hinge, CATransform3DMakeTranslation(-size.width / 2, 0, depth / 2)))
+    }
+
+    /// Share of the depth taken by each cover board.
+    static let board: CGFloat = 0.07
+
+    private func project(_ placed: CATransform3D) -> ProjectionTransform {
+        var lens = CATransform3DIdentity
+        lens.m34 = -1 / eye
+        let seen = CATransform3DConcat(CATransform3DConcat(placed, turn), lens)
+        return ProjectionTransform(CATransform3DConcat(seen, CATransform3DMakeTranslation(centre.x, centre.y, 0)))
+    }
+
+    /// False once the cover has swung far enough to show its inside.
+    var showsCoverArt: Bool {
+        var solid = self
+        solid.yaw -= opening
+        return solid.isVisible(.front)
+    }
+
+    /// Where the book comes to rest when let go: the front (even) or the back (odd), whichever
+    /// is nearer.
+    static func restingTurn(near yaw: Double) -> Int {
+        Int(((yaw - restingYaw) / .pi).rounded())
+    }
+}

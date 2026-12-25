@@ -37,7 +37,7 @@ struct BookFileSection: View {
         switch file.conversion {
         case .pending:
             VStack(spacing: 6) {
-                ProgressView(value: conversionProgress ?? 0).tint(.highlight)
+                ProgressView(value: conversionProgress ?? 0)
                 HStack {
                     Text(conversionProgress == nil ? "Text version is waiting its turn" : "Making a text version")
                     Spacer()
@@ -71,7 +71,7 @@ struct BookFileSection: View {
 private extension View {
     func statusStyle() -> some View {
         font(.footnote)
-            .foregroundStyle(Color.mutedInk)
+            .mutedInk()
             .frame(maxWidth: 420)
     }
 }

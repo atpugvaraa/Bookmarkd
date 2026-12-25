@@ -16,23 +16,29 @@ struct BookDetailView: View {
     @State private var isDescriptionExpanded = false
     @State private var openedSource: BookSource?
     @State private var isPickingFile = false
+    @State private var isBookOpen = false
+
+    private var palette: BookPalette { BookPalettes.shared[store.book] }
 
     var body: some View {
         ScrollView { content }
             .clearsTabBar()
             .scrollIndicators(.hidden)
-            .background(.accent, ignoresSafeAreaEdges: .all)
-            .overlay(alignment: .top) { StatusBarBacking(book: store.book) }
+            .background(Color(palette.ground), ignoresSafeAreaEdges: .all)
+            .overlay(alignment: .top) { StatusBarBacking() }
             .overlay(alignment: .topLeading) { backButton }
-            // The cover's colour runs to the top of the screen, so there is no bar, only a button.
+            // The book's colour runs to the top of the screen, so there is no bar, only a button.
             .navigationBarBackButtonHidden(true)
             .toolbar(.hidden, for: .navigationBar)
             .startsBelowStatusBar()
+            .tint(Color(palette.ink))
+            .palette(of: store.book)
         .onAppear { send(.onAppear) }
         .sheet(item: $openedSource) { source in
             SafariView(url: source.linkURL)
                 .ignoresSafeArea()
         }
+        .onChange(of: store.reader == nil) { _, isClosed in if isClosed { isBookOpen = false } }
         .bookImporter(isPresented: $isPickingFile) { send(.filePicked($0)) }
         .alert($store.scope(state: \.alert, action: \.alert))
         .fullScreenCover(item: $store.scope(state: \.reader, action: \.reader)) { reader in
@@ -48,9 +54,9 @@ struct BookDetailView: View {
         } label: {
             Image(systemName: "chevron.left")
                 .font(.body.weight(.semibold))
-                .foregroundStyle(.highlight)
+                .foregroundStyle(Color(palette.ink))
                 .frame(width: 44, height: 44)
-                .background(.accent, in: .circle)
+                .background(Color(palette.panel), in: .circle)
                 // Text scrolls under it on a page of the same colour.
                 .shadow(color: .highlight.opacity(0.22), radius: 6, y: 2)
         }
@@ -61,30 +67,26 @@ struct BookDetailView: View {
 
     private var content: some View {
         VStack(spacing: 0) {
-            BookHero(book: store.book) {
-                BookCard(book: store.book, width: 184)
-                    .bookTransitionSource(id: store.book.id, in: books)
-            }
+            TurningBook(
+                book: store.book,
+                entry: store.shelf[id: store.book.id],
+                timeRead: store.sessions.timeRead(in: store.book.id),
+                width: 196,
+                isOpen: isBookOpen
+            )
+            .bookTransitionSource(id: store.book.id, in: books)
+            .frame(maxWidth: .infinity)
+            .padding(.top, 28)
 
-            VStack(spacing: 6) {
-                Text(store.book.title)
-                    .displayTitle(store.book.title.count > 40 ? 26 : 32, relativeTo: .largeTitle)
-                    .accessibilityAddTraits(.isHeader)
-                if !store.book.authors.isEmpty {
-                    Text(store.book.authorDisplay)
-                }
-                if let line = store.shelf[id: store.book.id]?.progressLine ?? store.metadataLine {
-                    Text(line).monospacedDigit()
-                }
-                if let time = store.sessions.timeRead(in: store.book.id).readingTime {
-                    Text("\(time) read so far")
-                }
-            }
-            .font(.subheadline)
-            .foregroundStyle(Color.mutedInk)
-            .multilineTextAlignment(.center)
+            BookHeading(
+                book: store.book,
+                lines: [
+                    store.shelf[id: store.book.id]?.progressLine ?? store.metadataLine,
+                    store.sessions.timeRead(in: store.book.id).readingTime.map { "\($0) read so far" }
+                ]
+            )
             .padding(.horizontal, 24)
-            .padding(.top, 32)
+            .padding(.top, 24)
 
             VStack(spacing: 12) {
                 if store.shelfStatus == nil {
@@ -98,7 +100,7 @@ struct BookDetailView: View {
                     file: store.file,
                     isAdding: store.isAddingFile,
                     conversionProgress: store.conversionProgress[store.book.id],
-                    onRead: { send(.readTapped) },
+                    onRead: { openBook(isOpen: $isBookOpen) { send(.readTapped) } },
                     onAdd: { isPickingFile = true },
                     onStop: { send(.stopConversionTapped) },
                     onRetry: { send(.retryConversionTapped) }
@@ -110,7 +112,7 @@ struct BookDetailView: View {
                             Image(systemName: "chevron.up.chevron.down").imageScale(.small)
                         }
                         .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(.highlight)
+                        .foregroundStyle(Color(palette.ink))
                         .padding(.horizontal, 16)
                         .frame(minHeight: 44)
                         .contentShape(Rectangle())
@@ -133,7 +135,7 @@ struct BookDetailView: View {
                 if let description = store.detail?.description, !description.isEmpty {
                     descriptionSection(description)
                 } else if store.isLoadingDetail {
-                    ProgressView().tint(.highlight)
+                    ProgressView()
                 }
 
                 if let subjects = store.detail?.subjects, !subjects.isEmpty {
@@ -153,7 +155,7 @@ struct BookDetailView: View {
 
             Text(description)
                 .lineSpacing(3)
-                .foregroundStyle(Color.mutedInk)
+                .mutedInk()
                 .lineLimit(isDescriptionExpanded ? nil : 6)
                 .animation(.default, value: isDescriptionExpanded)
 
@@ -161,7 +163,7 @@ struct BookDetailView: View {
                 isDescriptionExpanded.toggle()
             }
             .font(.subheadline.weight(.semibold))
-            .foregroundStyle(.highlight)
+            .foregroundStyle(Color(palette.ink))
             .frame(minHeight: 44)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -176,10 +178,10 @@ struct BookDetailView: View {
                 ForEach(subjects.prefix(12), id: \.self) { subject in
                     Text(subject)
                         .font(.caption)
-                        .foregroundStyle(.highlight)
+                        .foregroundStyle(Color(palette.ink))
                         .padding(.horizontal, 10)
                         .padding(.vertical, 5)
-                        .background(Color.surface)
+                        .background(Color(palette.panel))
                         .clipShape(Capsule())
                 }
             }

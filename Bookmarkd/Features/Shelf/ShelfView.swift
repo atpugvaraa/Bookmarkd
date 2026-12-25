@@ -119,7 +119,7 @@ struct ShelfView: View {
                     send(.bookTapped(entry.book))
                 } label: {
                     VStack(alignment: .leading, spacing: 14) {
-                        BookCard(book: entry.book, width: 136)
+                        BookCard(book: entry.book, width: 136, progress: BookHistory.progress(of: entry))
                         // Always as tall as a two-line title, so books in a row share a baseline.
                         caption("\n", " ").hidden()
                             .overlay(alignment: .topLeading) {

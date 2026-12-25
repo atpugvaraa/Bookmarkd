@@ -13,6 +13,8 @@ import SwiftUI
 struct HomeView: View {
     @Bindable var store: StoreOf<HomeFeature>
     @State private var isPickingFile = false
+    @State private var openedID: Book.ID?
+    @Environment(\.dynamicTypeSize) private var typeSize
     @Namespace private var books
     var body: some View {
         NavigationStack(path: $store.scope(state: \.path, action: \.path)) {
@@ -23,6 +25,7 @@ struct HomeView: View {
                 BookDetailView(store: store)
             }
         }
+        .onChange(of: store.reader == nil) { _, isClosed in if isClosed { openedID = nil } }
         .bookImporter(isPresented: $isPickingFile) { send(.filePicked($0)) }
         .fullScreenCover(item: $store.scope(state: \.reader, action: \.reader)) { reader in
             ReaderView(store: reader)
@@ -32,104 +35,106 @@ struct HomeView: View {
         }
     }
 
-    /// Pick up the book you are in.
+    /// One book to a screen, each on its own colours. Swipe up for the next.
     private var home: some View {
-        ScrollView {
-            if let lead = store.leadEntry {
-                VStack(spacing: 0) {
-                    BookHero(book: lead.book) {
-                        Button {
-                            send(.bookTapped(lead.book))
-                        } label: {
-                            BookCard(book: lead.book, width: 196)
-                        }
-                        .buttonStyle(.book)
-                        .bookTransitionSource(id: lead.book.id, in: books)
-                    }
-                    leadDetails(lead)
-                    row("Also reading", entries: store.alsoReading)
-                    row("Recently added", entries: store.otherRecent)
-                }
-                .padding(.bottom, 32)
+        GeometryReader { geo in
+            let height = geo.size.height + geo.safeAreaInsets.top + geo.safeAreaInsets.bottom
+            // Too little room for a book and its words, so they scroll like any page.
+            let flows = typeSize.isAccessibilitySize || height < 560
+            if store.pages.isEmpty {
+                ScrollView { emptyState }
+                    .background(.accent, ignoresSafeAreaEdges: .all)
             } else {
-                emptyState
+                ScrollView {
+                    LazyVStack(spacing: 0) {
+                        ForEach(store.pages) { entry in
+                            page(entry, insets: geo.safeAreaInsets, screen: CGSize(width: geo.size.width, height: height))
+                                .frame(minHeight: height, maxHeight: flows ? nil : height)
+                        }
+                    }
+                    .scrollTargetLayout()
+                }
+                .modifier(OnePageAtATime(isOn: !flows))
+                .scrollPosition(id: Binding(get: { store.visiblePage?.id }, set: { send(.pageShown($0)) }))
+                .scrollIndicators(.hidden)
+                .ignoresSafeArea()
+                .background { ground }
+                .overlay(alignment: .leading) {
+                    if store.pages.count > 1, !flows { rail }
+                }
+                .sensoryFeedback(.selection, trigger: store.visibleID)
             }
         }
         .clearsTabBar()
-        .scrollIndicators(.hidden)
-        .background(.accent, ignoresSafeAreaEdges: .all)
-        .overlay(alignment: .top) {
-            if let lead = store.leadEntry { StatusBarBacking(book: lead.book) }
-        }
         .toolbar(.hidden, for: .navigationBar)
     }
 
-    private func leadDetails(_ entry: ShelfEntry) -> some View {
-        VStack(spacing: 6) {
-            Text(entry.book.title)
-                .displayTitle(entry.book.title.count > 40 ? 26 : 34, relativeTo: .largeTitle)
-                .lineLimit(4)
-            if !entry.book.authors.isEmpty {
-                Text(entry.book.authorDisplay).lineLimit(2)
-            }
-            if let progress = entry.progressLine {
-                Text(progress).monospacedDigit()
-            }
-            Group {
-                if entry.file != nil {
-                    Button(entry.progressLine == nil ? "Start reading" : "Continue reading") {
-                        send(.readTapped(entry.book))
-                    }
-                    .buttonStyle(PrimaryButtonStyle())
-                } else {
-                    VStack(spacing: 12) {
-                        Button("Start a session") { send(.sessionTapped(entry.book)) }
-                            .buttonStyle(PrimaryButtonStyle())
-                        Button("Find a copy") { send(.bookTapped(entry.book)) }
-                            .buttonStyle(SecondaryButtonStyle())
-                    }
-                }
-            }
-            .padding(.top, 18)
-            // Only ever good news. A day without reading says nothing.
-            if let time = store.sessions.timeRead(on: .now).readingTime {
-                Text("\(time) read today").padding(.top, 10)
-            }
+    /// Seen past the first and last page when pulling.
+    @ViewBuilder
+    private var ground: some View {
+        if let book = store.visiblePage?.book {
+            Color(BookPalettes.shared[book].ground).ignoresSafeArea()
         }
-        .font(.subheadline)
-        .foregroundStyle(Color.mutedInk)
-        .multilineTextAlignment(.center)
-        .padding(.horizontal, 24)
-        .padding(.top, 32)
     }
 
-    @ViewBuilder
-    private func row(_ title: String, entries: [ShelfEntry]) -> some View {
-        if !entries.isEmpty {
-            VStack(alignment: .leading, spacing: 8) {
-                Text(title)
-                    .displayTitle(22, relativeTo: .title2)
-                    .padding(.horizontal, 24)
-                    .accessibilityAddTraits(.isHeader)
-                ScrollView(.horizontal, showsIndicators: false) {
-                    // Books keep their own heights and stand on one line.
-                    HStack(alignment: .bottom, spacing: 20) {
-                        ForEach(entries) { entry in
-                            Button {
-                                send(.bookTapped(entry.book))
-                            } label: {
-                                BookCard(book: entry.book, width: 92)
-                            }
-                            .buttonStyle(.book)
-                        }
-                    }
-                    .padding(.horizontal, 24)
-                    .padding(.top, 8)
-                    .padding(.bottom, 20)
-                }
-            }
-            .padding(.top, 40)
+    private var rail: some View {
+        BookRail(
+            books: store.pages.map { ($0.id, BookHistory.progress(of: $0) ?? 0) },
+            palette: store.visiblePage.map { BookPalettes.shared[$0.book] } ?? .app,
+            selection: Binding(get: { store.visiblePage?.id }, set: { send(.pageShown($0)) })
+        )
+    }
+
+    private func page(_ entry: ShelfEntry, insets: EdgeInsets, screen: CGSize) -> some View {
+        VStack(spacing: 0) {
+            Spacer(minLength: 8)
+            TurningBook(
+                book: entry.book,
+                entry: entry,
+                timeRead: store.sessions.timeRead(in: entry.id),
+                width: min(screen.width * 0.54, screen.height * 0.27, 340),
+                isOpen: openedID == entry.id,
+                onTap: { send(.bookTapped(entry.book)) }
+            )
+            .bookTransitionSource(id: entry.id, in: books)
+            Spacer(minLength: 16)
+            BookHeading(book: entry.book, lines: [entry.progressLine, readToday(entry)])
+            actions(entry).padding(.top, 20)
         }
+        .padding(.leading, 48)
+        .padding(.trailing, 28)
+        .padding(.top, insets.top)
+        .padding(.bottom, insets.bottom + 20)
+        .frame(maxWidth: 620)
+        .frame(maxWidth: .infinity)
+        .background { PageGround() }
+        .palette(of: entry.book)
+    }
+
+    /// Only ever good news. A day without reading says nothing.
+    private func readToday(_ entry: ShelfEntry) -> String? {
+        guard entry.id == store.leadEntry?.id else { return nil }
+        return store.sessions.timeRead(on: .now).readingTime.map { "\($0) read today" }
+    }
+
+    private func actions(_ entry: ShelfEntry) -> some View {
+        VStack(spacing: 10) {
+            if entry.file != nil {
+                Button(entry.progressLine == nil ? "Start reading" : "Continue reading") {
+                    openBook(isOpen: Binding(
+                        get: { openedID == entry.id },
+                        set: { openedID = $0 ? entry.id : nil }
+                    )) { send(.readTapped(entry.book)) }
+                }
+                .buttonStyle(PrimaryButtonStyle())
+            } else {
+                Button("Start a session") { send(.sessionTapped(entry.book)) }
+                    .buttonStyle(PrimaryButtonStyle())
+                Button("Find a copy") { send(.bookTapped(entry.book)) }
+                    .buttonStyle(SecondaryButtonStyle())
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private var emptyState: some View {
@@ -137,7 +142,7 @@ struct HomeView: View {
             Text("Bring a book you’ve been meaning to read")
                 .displayTitle(38, relativeTo: .largeTitle)
             Text("Add an EPUB or PDF you own, or look one up and see where to get it.")
-                .foregroundStyle(Color.mutedInk)
+                .mutedInk()
             VStack(spacing: 12) {
                 Button("Add an EPUB or PDF") { isPickingFile = true }
                     .buttonStyle(PrimaryButtonStyle())
@@ -148,6 +153,19 @@ struct HomeView: View {
         }
         .padding(.horizontal, 24)
         .containerRelativeFrame(.vertical)
+    }
+}
+
+private struct PageGround: View {
+    @Environment(\.palette) private var palette
+    var body: some View { Color(palette.ground) }
+}
+
+private struct OnePageAtATime: ViewModifier {
+    let isOn: Bool
+
+    func body(content: Content) -> some View {
+        if isOn { content.scrollTargetBehavior(.paging) } else { content }
     }
 }
 

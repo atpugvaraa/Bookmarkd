@@ -76,10 +76,8 @@ found one well and dug five holes in it.
 > the same design 5 times which is exactly the problem."*
 
 **Five designs made in one sitting will be one design unless the space is sampled on purpose.**
-So each design now declares a `Coordinate` (`Design/DesignLab/DesignLab.swift`) across five
-axes — what it leads with, composition, imagery scale, ground, shape/depth — and **no two may
-share more than two of the five**. It is checked before anything ships. Gallery and Deck shared
-four, which is why they were the same design in two palettes.
+Before proposing several at once, compare them on five axes: what each leads with, composition,
+imagery scale, ground, shape and depth. Two that share more than two are the same design.
 
 Also worth recording, because it was tried and was useless: there is no reference to go and
 fetch. *"if i had any inspiration then i would have obviously started at that."* Asking for one
@@ -98,14 +96,12 @@ some useful fonts"*, meaning genuine breadth, not because it had a picker.
   what leads the screen, its density, how covers are treated — and that axis must be unclaimed.
   Two designs that differ only in ornament are one design.
 - **A set that shares palette, type and shape language.** That is one design in five costumes,
-  and it is how round 3 died. Enforced now by `Coordinate`: no two designs may share more than
-  two of the five axes.
+  and it is how round 3 died.
 - **Near-white grounds.** `#FBF7F0` reads sterile. Grounds live between `#F2E5D0` and
   `#D9C2A0` — golden and caramel, warm rather than pale.
 - **Bare as the answer to gimmicky.** Stripping decoration without adding craft produces a
   screen that reads as unfinished rather than restrained. Both poles have now been rejected.
-- **`AsyncImage`.** Covers go through Kingfisher via `Design/Kit/Cover.swift`. All five
-  round-two designs got this wrong independently, which is exactly what the kit prevents.
+- **`AsyncImage`.** Covers go through Kingfisher, in `BookCover`.
 
 ## Required
 
@@ -114,17 +110,28 @@ some useful fonts"*, meaning genuine breadth, not because it had a picker.
   of brown"* — and `#FBF7F0` is too pale to be cozy. The window is `#F2E5D0` to `#D9C2A0`.
 - Warmth comes from light, softness, generous scale and real depth — not from texture.
 - One accent colour, one job. A hue that means two things means nothing.
-- Every design is a pure function of `HomeSnapshot` (`Design/Kit/`). A design that reaches into
-  a TCA store is coupled to today's UI and cannot be thrown away cheaply, which is what made
-  the first ten expensive to iterate on.
 
 ## The shipped look
 
-Aarav asked to keep and improve their 3D book, `BookCard`. It is the one object with depth, and
-every screen draws books with it. On Home and Book Detail one large book stands where a flat
-band of its own cover's colour meets the cream page (`BookHero`, `CoverTint`). That band is the
-only place a ground leaves the range above. Everything around the book stays flat: plain text
-filters, one dark button, no cards.
+This is the design now. The lab and every other Home design were removed at Aarav's request
+(December 2026); they are in git before `75d6122`.
+
+It comes from three things Aarav chose: their own 3D book (`BookCard`), Stripe Press on a phone
+(one book to a screen, the page in its colour, a book you can turn), and a video of a Mac library
+app (a bookmark on every cover, a cover that swings open into the reader). So these override the
+rules above where they disagree:
+
+- **The book is the one object.** It is a real box in space (`BookSolid`, `TurningBook`): drag
+  sideways to turn it, and the back cover says how long you have had it, how long you have read
+  and where you are. Nothing else on a page is drawn as an object.
+- **The bookmark means progress, and only that.** Its length is the share read, on every cover
+  in the app. No bookmark means not started, or finished.
+- **The page belongs to the book.** `BookPalette` takes the whole page from the cover: a pale
+  cover gets a deep page, a deep cover a bright one. Text is always at least 4.5:1. Screens that
+  are not about one book stay in the warm cream range.
+- **The rail** (`BookRail`) has one mark per book, as long as the part read.
+- **Opening a book is the one big moment.** The cover opens, the reader takes over, and on the
+  way back it shuts and the bookmark slides to the new place. Nothing else animates by itself.
 
 ## Reference points that were ruled out
 

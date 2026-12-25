@@ -15,6 +15,7 @@ struct SourcesSection: View {
     let groups: [(BookSource.Kind, [BookSource])]
     let isLoading: Bool
     let onSelect: (BookSource) -> Void
+    @Environment(\.palette) private var palette
 
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
@@ -35,7 +36,6 @@ struct SourcesSection: View {
 
             if isLoading {
                 ProgressView()
-                    .tint(.highlight)
                     .frame(maxWidth: .infinity)
             }
         }
@@ -48,12 +48,12 @@ struct SourcesSection: View {
                 Text(source.sourceName)
                     .font(.subheadline)
                     .fontWeight(.semibold)
-                    .foregroundStyle(.highlight)
+                    .foregroundStyle(Color(palette.ink))
 
                 if let detail = source.detail {
                     Text(detail)
                         .font(.caption)
-                        .foregroundStyle(Color.mutedInk)
+                        .mutedInk()
                 }
             }
 
@@ -61,11 +61,11 @@ struct SourcesSection: View {
 
             Image(systemName: "arrow.up.right")
                 .font(.caption)
-                .foregroundStyle(Color.mutedInk)
+                .mutedInk()
         }
         .padding(.vertical, 10)
         .padding(.horizontal, 14)
-        .background(Color.surface)
+        .background(Color(palette.panel))
         .clipShape(RoundedRectangle(cornerRadius: 10))
     }
 }

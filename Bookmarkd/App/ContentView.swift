@@ -14,10 +14,11 @@ struct ContentView: View {
     @Bindable var store: StoreOf<AppFeature>
 
     var body: some View {
+        let palette = store.bookOnScreen.map { BookPalettes.shared[$0] } ?? .app
         let search = store.scope(state: \.search, action: \.search)
         iOSTabView(
             selection: $store.selectedTab,
-            accentColor: .highlight,
+            accentColor: Color(palette.ink),
             searchText: Binding(
                 get: { search.query },
                 set: { search.send(.view(.queryChanged($0))) }
@@ -37,12 +38,12 @@ struct ContentView: View {
                 SearchView(store: search)
             }
         }
-        .tint(.highlight)
+        .tint(Color(palette.ink))
         .fullScreenCover(item: $store.scope(state: \.session, action: \.session)) { session in
             SessionView(store: session)
         }
-        // One warm, light look. The reader has its own night theme.
-        .preferredColorScheme(.light)
+        // Follows the page, not the phone. The reader has its own night theme.
+        .preferredColorScheme(palette.isDark ? .dark : .light)
         .onAppear { send(.onAppear) }
         // An EPUB or PDF opened or shared into the app from somewhere else.
         .onOpenURL { send(.fileOpened($0)) }

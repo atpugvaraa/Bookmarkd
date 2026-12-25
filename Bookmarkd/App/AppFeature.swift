@@ -29,6 +29,17 @@ struct AppFeature {
         @Shared(.activeSession) var activeSession
         @Presents var session: SessionFeature.State?
         @Shared(.conversionProgress) var conversionProgress
+
+        /// The book whose colours fill the screen, if any. The status bar and tab bar follow it.
+        var bookOnScreen: Book? {
+            let path = switch selectedTab {
+            case .home: home.path
+            case .shelf: shelf.path
+            case .search: search.path
+            }
+            if case let .bookDetail(detail) = path.last { return detail.book }
+            return selectedTab == .home ? home.visiblePage?.book : nil
+        }
     }
 
     enum Action: BindableAction, ViewAction {
