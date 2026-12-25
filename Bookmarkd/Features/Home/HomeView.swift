@@ -124,11 +124,19 @@ struct HomeView: View {
                     }
                     .buttonStyle(PrimaryButtonStyle())
                 } else {
-                    Button("Find a copy") { send(.bookTapped(entry.book)) }
-                        .buttonStyle(SecondaryButtonStyle())
+                    VStack(spacing: 12) {
+                        Button("Start a session") { send(.sessionTapped(entry.book)) }
+                            .buttonStyle(PrimaryButtonStyle())
+                        Button("Find a copy") { send(.bookTapped(entry.book)) }
+                            .buttonStyle(SecondaryButtonStyle())
+                    }
                 }
             }
             .padding(.top, 18)
+            // Only ever good news. A day without reading says nothing.
+            if let time = store.sessions.timeRead(on: .now).readingTime {
+                Text("\(time) read today").padding(.top, 10)
+            }
         }
         .font(.subheadline)
         .foregroundStyle(Color.mutedInk)

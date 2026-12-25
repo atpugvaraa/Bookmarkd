@@ -50,6 +50,9 @@ struct ContentView: View {
             }
         }
         .tint(.highlight)
+        .fullScreenCover(item: $store.scope(state: \.session, action: \.session)) { session in
+            SessionView(store: session)
+        }
         // One warm, light look. The reader has its own night theme.
         .preferredColorScheme(.light)
         .onAppear { send(.onAppear) }

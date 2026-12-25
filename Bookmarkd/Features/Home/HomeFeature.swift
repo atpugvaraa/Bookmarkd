@@ -14,6 +14,8 @@ struct HomeFeature {
     struct State: Equatable {
         @Shared(.shelf) var shelf
         @Shared(.usesSampleLibrary) var usesSampleLibrary
+        @Shared(.sessions) var sessions
+        @Shared(.activeSession) var activeSession
         var path = StackState<BookRoute.State>()
         @Presents var reader: ReaderFeature.State?
 
@@ -60,6 +62,7 @@ struct HomeFeature {
         enum View {
             case bookTapped(Book)
             case readTapped(Book)
+            case sessionTapped(Book)
             /// Handled by `AppFeature`, which owns the tabs.
             case filePicked(URL)
             case findBooksTapped
@@ -68,6 +71,8 @@ struct HomeFeature {
         case reader(PresentationAction<ReaderFeature.Action>)
         case path(StackActionOf<BookRoute>)
     }
+
+    @Dependency(\.date) var date
 
     var body: some Reducer<State, Action> {
         Reduce { state, action in
@@ -79,6 +84,12 @@ struct HomeFeature {
             case let .view(.readTapped(book)):
                 guard state.shelf[id: book.id]?.file != nil else { return .none }
                 state.reader = ReaderFeature.State(book: book)
+                return .none
+
+            case let .view(.sessionTapped(book)):
+                guard state.shelf[id: book.id] != nil else { return .none }
+                let now = date.now
+                state.$activeSession.withLock { $0 = ActiveSession(bookID: book.id, startedAt: now) }
                 return .none
 
             case .path, .reader, .view(.filePicked), .view(.findBooksTapped):

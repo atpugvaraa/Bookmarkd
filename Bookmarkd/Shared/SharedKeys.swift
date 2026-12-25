@@ -22,6 +22,23 @@ extension SharedKey where Self == FileStorageKey<IdentifiedArrayOf<ShelfEntry>>.
     }
 }
 
+extension SharedKey where Self == FileStorageKey<IdentifiedArrayOf<ReadingSession>>.Default {
+    /// Every finished session, oldest first. Kept when a book is removed: the time was still read.
+    static var sessions: Self {
+        Self[.fileStorage(.documentsDirectory.appending(component: "sessions.json")), default: []]
+    }
+}
+
+extension SharedKey where Self == FileStorageKey<ActiveSession?>.Default {
+    /// The session running now, if any. Setting it opens the timer.
+    static var activeSession: Self {
+        Self[
+            .fileStorage(.applicationSupportDirectory.appending(component: "active-session.json")),
+            default: nil
+        ]
+    }
+}
+
 extension SharedKey where Self == InMemoryKey<[Book.ID: Double]>.Default {
     /// How far each running PDF conversion has got, 0 to 1. Gone on relaunch, when the
     /// conversion itself starts over.

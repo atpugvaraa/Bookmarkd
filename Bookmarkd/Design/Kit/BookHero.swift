@@ -101,7 +101,7 @@ extension View {
             .background(.highlight, in: .rect(cornerRadius: 12))
     }
 
-    fileprivate func pressable(_ isPressed: Bool) -> some View {
+    func pressable(_ isPressed: Bool) -> some View {
         modifier(PressScale(isPressed: isPressed))
     }
 }

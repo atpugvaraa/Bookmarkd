@@ -50,6 +50,12 @@ struct ReaderFeature {
         /// Set when changing version, to land on the page the other one was showing.
         var startPage: Int?
 
+        @Shared(.sessions) var sessions
+        /// When the book came on screen, or back to it. Nil while nobody can be reading.
+        var readingSince: Date?
+        /// This visit's session, saved each time reading pauses.
+        var session: ReadingSession?
+
         var file: BookFile? { shelf[id: book.id]?.file }
         var isText: Bool { file?.showsText == true }
         var canChangeVersion: Bool { file?.textFileName != nil }
@@ -72,12 +78,14 @@ struct ReaderFeature {
             case panelChanged(Panel?)
             case versionToggled
             case appearanceChanged(ReaderAppearance)
+            case activeChanged(Bool)
             case closeTapped
         }
         case view(View)
     }
 
     @Dependency(\.date) var date
+    @Dependency(\.uuid) var uuid
     @Dependency(\.dismiss) var dismiss
 
     var body: some Reducer<State, Action> {
@@ -94,6 +102,7 @@ struct ReaderFeature {
             case let .view(.opened(contents)):
                 state.phase = .reading
                 state.contents = contents
+                if state.readingSince == nil { state.readingSince = date.now }
                 return .none
 
             case .view(.openFailed):
@@ -143,9 +152,32 @@ struct ReaderFeature {
                 state.$appearance.withLock { $0 = appearance }
                 return .none
 
+            case let .view(.activeChanged(isActive)):
+                if !isActive {
+                    logReading(&state)
+                } else if state.phase == .reading, state.readingSince == nil {
+                    state.readingSince = date.now
+                }
+                return .none
+
             case .view(.closeTapped):
+                logReading(&state)
                 return .run { _ in await dismiss() }
             }
         }
+    }
+
+    /// Adds the time since the book came on screen to this visit's session. A visit under a
+    /// minute is a glance, not a session.
+    private func logReading(_ state: inout State) {
+        guard let since = state.readingSince else { return }
+        state.readingSince = nil
+        var session = state.session
+            ?? ReadingSession(id: uuid(), bookID: state.book.id, startedAt: since, duration: 0)
+        session.duration += date.now.timeIntervalSince(since)
+        session.endPage = state.position?.page ?? session.endPage
+        state.session = session
+        guard session.duration >= 60 else { return }
+        state.$sessions.withLock { _ = $0.updateOrAppend(session) }
     }
 }

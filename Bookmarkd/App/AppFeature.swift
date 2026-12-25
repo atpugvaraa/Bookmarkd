@@ -26,6 +26,8 @@ struct AppFeature {
         @Shared(.shelf) var entries
         /// The PDF being turned into an EPUB right now. One at a time: each is heavy.
         var convertingID: Book.ID?
+        @Shared(.activeSession) var activeSession
+        @Presents var session: SessionFeature.State?
         @Shared(.conversionProgress) var conversionProgress
     }
 
@@ -39,6 +41,7 @@ struct AppFeature {
         case home(HomeFeature.Action)
         case shelf(ShelfFeature.Action)
         case search(SearchFeature.Action)
+        case session(PresentationAction<SessionFeature.Action>)
         case conversionProgressed(Book.ID, Double)
         case conversionFinished(Book.ID, Result<String, any Error>)
     }
@@ -111,13 +114,25 @@ struct AppFeature {
                 }
                 return .none
 
-            case .binding, .home, .shelf, .search:
+            case .binding, .home, .shelf, .search, .session:
                 return .none
             }
         }
 
         // Every screen that imports, stops or removes a PDF only edits the shelf. This notices.
         Reduce { state, _ in convertNext(&state) }
+
+        // Likewise for sessions, which also covers one still running from before a relaunch.
+        Reduce { state, _ in
+            guard state.session == nil, let active = state.activeSession else { return .none }
+            guard let book = state.entries[id: active.bookID]?.book else {
+                state.$activeSession.withLock { $0 = nil }
+                return .none
+            }
+            state.session = SessionFeature.State(book: book)
+            return .none
+        }
+        .ifLet(\.$session, action: \.session) { SessionFeature() }
     }
 
     private func convertNext(_ state: inout State) -> Effect<Action> {

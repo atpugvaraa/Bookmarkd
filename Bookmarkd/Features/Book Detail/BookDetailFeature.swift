@@ -25,6 +25,8 @@ struct BookDetailFeature {
         @Presents var alert: AlertState<Action.Alert>?
         @Presents var reader: ReaderFeature.State?
         @Shared(.conversionProgress) var conversionProgress
+        @Shared(.sessions) var sessions
+        @Shared(.activeSession) var activeSession
 
         /// The user's own copy of this book, if they have added one.
         var file: BookFile? { shelf[id: book.id]?.file }
@@ -69,6 +71,7 @@ struct BookDetailFeature {
             case removeTapped
             case filePicked(URL)
             case readTapped
+            case sessionTapped
             case stopConversionTapped
             case retryConversionTapped
             case backTapped
@@ -224,6 +227,13 @@ struct BookDetailFeature {
             case .view(.readTapped):
                 guard state.file != nil else { return .none }
                 state.reader = ReaderFeature.State(book: state.book)
+                return .none
+
+            case .view(.sessionTapped):
+                let id = state.book.id
+                guard state.shelf[id: id] != nil else { return .none }
+                let now = date.now
+                state.$activeSession.withLock { $0 = ActiveSession(bookID: id, startedAt: now) }
                 return .none
 
             case .view(.stopConversionTapped):

@@ -25,6 +25,8 @@ struct ReaderView: View {
     /// VoiceOver cannot tap the empty middle of a page to bring the controls back.
     private var showsControls: Bool { store.showsControls || isVoiceOverOn }
 
+    @Environment(\.scenePhase) private var scenePhase
+
     var body: some View {
         ZStack {
             paper.ignoresSafeArea()
@@ -43,6 +45,10 @@ struct ReaderView: View {
                 if isMenuOpen { setMenu(open: false) } else { send(.pageTapped) }
             }
             send(.onAppear)
+        }
+        .onChange(of: scenePhase) { _, phase in
+            // Not `.inactive`: a glance at a notification is not the end of reading.
+            if phase != .inactive { send(.activeChanged(phase == .active)) }
         }
         .onDisappear { controller.close() }
         .task(id: store.isText) { await open() }

@@ -76,6 +76,9 @@ struct BookDetailView: View {
                 if let line = store.shelf[id: store.book.id]?.progressLine ?? store.metadataLine {
                     Text(line).monospacedDigit()
                 }
+                if let time = store.sessions.timeRead(in: store.book.id).readingTime {
+                    Text("\(time) read so far")
+                }
             }
             .font(.subheadline)
             .foregroundStyle(Color.mutedInk)
@@ -86,6 +89,10 @@ struct BookDetailView: View {
             VStack(spacing: 12) {
                 if store.shelfStatus == nil {
                     statusMenu { Text("Add to shelf").primaryButtonLabel() }
+                }
+                if store.shelfStatus != nil, store.file == nil {
+                    Button("Start a session") { send(.sessionTapped) }
+                        .buttonStyle(PrimaryButtonStyle())
                 }
                 BookFileSection(
                     file: store.file,
