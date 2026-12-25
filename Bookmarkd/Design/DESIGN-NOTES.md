@@ -122,7 +122,8 @@ app (a bookmark on every cover, a cover that swings open into the reader). So th
 rules above where they disagree:
 
 - **The book is the one object.** It is a real box in space (`BookSolid`, `TurningBook`): drag
-  sideways to turn it, and the back cover says how long you have had it, how long you have read
+  sideways to turn it, tilt the phone and it answers. It rests with the bottom left corner
+  closest. The back cover says how long you have had it, how long you have read
   and where you are. Nothing else on a page is drawn as an object.
 - **The bookmark means progress, and only that.** Its length is the share read, on every cover
   in the app. No bookmark means not started, or finished.

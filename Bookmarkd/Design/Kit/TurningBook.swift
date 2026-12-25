@@ -20,6 +20,8 @@ struct TurningBook: View {
     var width: CGFloat
     /// Swings the cover open, on the way into the reader.
     var isOpen = false
+    /// Answers the phone being tilted. Only for the book being looked at.
+    var followsPhone = true
     var onTap: (() -> Void)?
 
     @State private var ratio: CGFloat?
@@ -47,10 +49,13 @@ struct TurningBook: View {
                 size: CGSize(width: width, height: height), depth: depth,
                 yaw: BookSolid.restingYaw + Double(turns) * .pi + drag,
                 isOpen: isOpen,
+                followsPhone: followsPhone && !isOpen && !reduceMotion,
                 ratio: $ratio
             )
         }
         .onChange(of: Marker(isOpen: isOpen, progress: BookHistory.progress(of: entry)), initial: true) { old, new in
+            // A book opens from the front.
+            if new.isOpen, showsBack { withAnimation(.spring(duration: 0.5, bounce: 0.08)) { turns += 1 } }
             guard !new.isOpen, progress != new.progress else { return }
             withAnimation(old == new ? nil : .spring(duration: 0.7, bounce: 0.15).delay(old.isOpen ? 0.45 : 0)) {
                 progress = new.progress
@@ -99,7 +104,7 @@ enum BookHistory {
     static func lines(entry: ShelfEntry?, timeRead: TimeInterval) -> [String] {
         guard let entry else { return ["Not on your shelf yet"] }
         let isThisYear = Calendar.current.isDate(entry.dateAdded, equalTo: .now, toGranularity: .year)
-        let added = entry.dateAdded.formatted(isThisYear ? .dateTime.day().month(.wide) : .dateTime.day().month(.wide).year())
+        let added = entry.dateAdded.formatted(isThisYear ? .dateTime.day().month(.abbreviated) : .dateTime.day().month(.abbreviated).year())
         return [
             "On your shelf since \(added)",
             timeRead.readingTime.map { "\($0) read" },
@@ -126,6 +131,7 @@ private struct PressableSolid: View {
     let depth: CGFloat
     let yaw: Double
     let isOpen: Bool
+    let followsPhone: Bool
     @Binding var ratio: CGFloat?
 
     @Environment(\.isBookPressed) private var isPressed
@@ -138,11 +144,31 @@ private struct PressableSolid: View {
 
     var body: some View {
         SolidFaces(
-            book: book, entry: entry, timeRead: timeRead, progress: progress,
-            size: size, depth: depth, yaw: yaw, opening: opening, ratio: $ratio
+            book: book, entry: entry, timeRead: timeRead, progress: progress, size: size, depth: depth,
+            tilt: followsPhone ? BookTilt.shared.angles : .init(), yaw: yaw, opening: opening, ratio: $ratio
         )
+        .modifier(WatchesTilt(isOn: followsPhone))
         .animation(.spring(duration: 0.5, bounce: 0.08), value: isOpen)
         .animation(.spring(duration: 0.28, bounce: 0.1), value: isPressed)
+    }
+}
+
+/// Keeps the sensor on for exactly as long as a book is on screen and wants it.
+private struct WatchesTilt: ViewModifier {
+    let isOn: Bool
+    @State private var isWatching = false
+
+    func body(content: Content) -> some View {
+        content
+            .onAppear { watch(isOn) }
+            .onDisappear { watch(false) }
+            .onChange(of: isOn) { _, isOn in watch(isOn) }
+    }
+
+    private func watch(_ wanted: Bool) {
+        guard wanted != isWatching else { return }
+        isWatching = wanted
+        if wanted { BookTilt.shared.start() } else { BookTilt.shared.stop() }
     }
 }
 
@@ -153,6 +179,8 @@ private struct SolidFaces: View, Animatable {
     let progress: Double?
     let size: CGSize
     let depth: CGFloat
+    /// Kept out of the animation, which would otherwise restart sixty times a second.
+    let tilt: BookTilt.Angles
     var yaw: Double
     var opening: Double
     @Binding var ratio: CGFloat?
@@ -170,12 +198,13 @@ private struct SolidFaces: View, Animatable {
 
     var body: some View {
         let solid = BookSolid(
-            size: size, depth: depth, yaw: yaw,
-            pitch: BookSolid.restingPitch, roll: BookSolid.restingRoll, opening: opening,
-            centre: CGPoint(x: frame.width / 2, y: frame.height * 0.53)
+            size: size, depth: depth, yaw: yaw + tilt.yaw,
+            pitch: BookSolid.restingPitch + tilt.pitch, roll: BookSolid.restingRoll, opening: opening,
+            centre: CGPoint(x: frame.width / 2, y: frame.height * 0.5)
         )
         ZStack(alignment: .topLeading) {
             face(.top, of: solid) { PageStack(isAcross: true) }
+            face(.bottom, of: solid) { PageStack(isAcross: true) }
             face(.pages, of: solid) { PageStack(isAcross: false) }
             face(.spine, of: solid) { spine }
             face(.front, of: solid) { page }
@@ -206,9 +235,9 @@ private struct SolidFaces: View, Animatable {
 
     /// Light from above and to the left. Faces darken as they turn from it.
     private func shade(_ face: BookSolid.Face, _ solid: BookSolid) -> some View {
-        let light = SIMD3(-0.3, -0.45, 0.84)
+        let light = SIMD3(-0.12, -0.2, 0.97)
         let lit = (solid.normal(face) * light).sum()
-        return Color.black.opacity(min(max(0.7 - lit, 0) * 0.42, 0.5)).allowsHitTesting(false)
+        return Color.black.opacity(min(max(0.7 - lit, 0) * 0.6, 0.5)).allowsHitTesting(false)
     }
 
     /// The page you left off on, seen for a moment as the cover opens.
@@ -254,8 +283,7 @@ private struct SolidFaces: View, Animatable {
 
 /// The edges of the pages between two cover boards.
 private struct PageStack: View {
-    /// True for the top, where the front of the book is the lower edge; false for the side,
-    /// where it is the left one.
+    /// True for the top and bottom, false for the side.
     let isAcross: Bool
     @Environment(\.palette) private var palette
 
@@ -305,8 +333,9 @@ private struct SidewaysPan: UIGestureRecognizerRepresentable {
     final class Coordinator: NSObject, UIGestureRecognizerDelegate {
         func gestureRecognizerShouldBegin(_ recognizer: UIGestureRecognizer) -> Bool {
             guard let pan = recognizer as? UIPanGestureRecognizer else { return true }
-            let velocity = pan.velocity(in: pan.view)
-            return abs(velocity.x) > abs(velocity.y)
+            // Not the velocity, which can still be zero at this point.
+            let moved = pan.translation(in: pan.view)
+            return abs(moved.x) > abs(moved.y)
         }
     }
 }

@@ -72,7 +72,7 @@ extension View {
     /// `matchedTransitionSource` cuts off whatever is drawn outside the view, and a book's
     /// shadow is. This leaves room for it without moving anything.
     func bookTransitionSource(id: Book.ID, in namespace: Namespace.ID) -> some View {
-        padding(48).matchedTransitionSource(id: id, in: namespace).padding(-48)
+        padding(100).matchedTransitionSource(id: id, in: namespace).padding(-100)
     }
 }
 
@@ -98,6 +98,8 @@ struct BookHeading: View {
             Text(book.title)
                 .displayTitle(book.title.count > 40 ? 25 : 32, relativeTo: .largeTitle)
                 .lineLimit(4)
+                // Already large. Any bigger and long words break in the middle.
+                .dynamicTypeSize(...DynamicTypeSize.xxLarge)
                 .accessibilityAddTraits(.isHeader)
             if !book.authors.isEmpty {
                 Text(book.authorDisplay).lineLimit(2)

@@ -169,11 +169,35 @@ struct BookSolidTests {
         }
     }
 
-    @Test("At rest you see the front, the pages and the top, and turned over, the back and the spine")
+    @Test("At rest you see the front, the spine and the foot, and turned over, the back and the pages")
     func visibleFaces() {
         let front = solid(yaw: BookSolid.restingYaw), back = solid(yaw: BookSolid.restingYaw + .pi)
-        #expect(BookSolid.Face.allCases.filter(front.isVisible) == [.top, .pages, .front])
-        #expect(BookSolid.Face.allCases.filter(back.isVisible) == [.top, .spine, .back])
+        #expect(BookSolid.Face.allCases.filter(front.isVisible) == [.bottom, .spine, .front])
+        #expect(BookSolid.Face.allCases.filter(back.isVisible) == [.bottom, .pages, .back])
+    }
+
+    @Test("At rest the bottom left corner is the closest")
+    func closestCorner() {
+        // Edges look longer the closer they are.
+        let book = solid(yaw: BookSolid.restingYaw)
+        func corner(_ x: CGFloat, _ y: CGFloat) -> CGPoint { CGPoint(x: x, y: y).applying(book.projection(.front)) }
+        func length(_ a: CGPoint, _ b: CGPoint) -> CGFloat { hypot(a.x - b.x, a.y - b.y) }
+        #expect(length(corner(0, 0), corner(0, 300)) > length(corner(200, 0), corner(200, 300)))
+        #expect(length(corner(0, 300), corner(200, 300)) > length(corner(0, 0), corner(200, 0)))
+    }
+
+    @Test("The book turns against the phone, within limits, and eases back")
+    func tilt() {
+        var tilt = BookTilt.Angles()
+        tilt.turn(across: 0.5, up: 0.5, seconds: 0.1)
+        #expect(tilt.yaw < 0 && tilt.pitch > 0)
+
+        let before = tilt
+        for _ in 0..<600 { tilt.turn(across: 0, up: 0, seconds: 1.0 / 60) }
+        #expect(abs(tilt.yaw) < abs(before.yaw) / 5 && abs(tilt.pitch) < abs(before.pitch) / 5)
+
+        for _ in 0..<600 { tilt.turn(across: 9, up: 9, seconds: 1.0 / 60) }
+        #expect(tilt.yaw == -BookTilt.Angles.maximumYaw && tilt.pitch == BookTilt.Angles.maximumPitch)
     }
 
     @Test("Let go, it settles on the nearer side")

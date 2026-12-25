@@ -63,8 +63,9 @@ nonisolated struct BookPalette: Equatable, Sendable {
         }
         let deepens = Self.luminance(cover) > 0.32
         let warmth = deepens ? Self.espresso : Self.cream
-        // Deep pages lean further into brown: dark yellow on its own is swamp green.
-        let share = deepens ? 0.45 : 0.14
+        // Dark yellow on its own is swamp green, so the yellower the cover, the browner its page.
+        let yellow = max(min(pure.x, pure.y) - pure.z, 0)
+        let share = deepens ? 0.14 + 0.5 * yellow : 0.14
         ground = Self.shade(pure * (1 - share) + warmth * share / max(warmth.max(), 0.01), to: deepens ? 0.045 : 0.46)
         ink = Self.shade(pure * 0.5 + warmth * 0.1 + (deepens ? Self.cream : Self.espresso) * 0.4, to: deepens ? 0.72 : 0.017)
         binding = cover

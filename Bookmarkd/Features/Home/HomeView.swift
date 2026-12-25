@@ -94,6 +94,7 @@ struct HomeView: View {
                 timeRead: store.sessions.timeRead(in: entry.id),
                 width: min(screen.width * 0.54, screen.height * 0.27, 340),
                 isOpen: openedID == entry.id,
+                followsPhone: entry.id == store.visiblePage?.id && store.path.isEmpty && store.activeSession == nil,
                 onTap: { send(.bookTapped(entry.book)) }
             )
             .bookTransitionSource(id: entry.id, in: books)

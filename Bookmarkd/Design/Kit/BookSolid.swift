@@ -25,9 +25,9 @@ nonisolated struct BookSolid {
     /// Where the middle of the book sits in the view.
     var centre: CGPoint
 
-    /// Tilted so the pages show along the top and right, like `BookCard`.
-    static let restingYaw = -24 * Double.pi / 180
-    static let restingPitch = -13 * Double.pi / 180
+    /// Held with the bottom left corner closest, so the spine and the foot of the pages show.
+    static let restingYaw = 24 * Double.pi / 180
+    static let restingPitch = 13 * Double.pi / 180
     static let restingRoll = -2.5 * Double.pi / 180
 
     private var eye: CGFloat { size.height * 3.6 }
