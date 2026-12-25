@@ -22,6 +22,9 @@ nonisolated struct BookSolid {
     var roll: Double
     /// How far the front cover is lifted, in radians.
     var opening: Double = 0
+    /// 1 draws it flat, front on, with its pages slanting off behind: how a shelf shows books.
+    /// Between the two it turns from one to the other.
+    var flatness: Double = 0
     /// Where the middle of the book sits in the view.
     var centre: CGPoint
     /// How far the first page has grown to fill `screen`. Only true to shape once it faces you.
@@ -71,10 +74,14 @@ nonisolated struct BookSolid {
         return SIMD3(m.m31, m.m32, m.m33)
     }
 
-    func isVisible(_ face: Face) -> Bool {
-        let m = CATransform3DConcat(placement(face), turn)
-        let toEye = SIMD3(-m.m41, -m.m42, eye - m.m43)
-        return (normal(face) * toEye).sum() > 0
+    func isVisible(_ face: Face) -> Bool { facesReader(projection(face), faceSize(face)) }
+
+    /// Seen from behind, a face's corners run the other way round.
+    private func facesReader(_ projection: ProjectionTransform, _ size: CGSize) -> Bool {
+        let origin = CGPoint.zero.applying(projection)
+        let across = CGPoint(x: size.width, y: 0).applying(projection)
+        let down = CGPoint(x: 0, y: size.height).applying(projection)
+        return (across.x - origin.x) * (down.y - origin.y) - (across.y - origin.y) * (down.x - origin.x) > 0
     }
 
     func projection(_ face: Face) -> ProjectionTransform {
@@ -89,13 +96,21 @@ nonisolated struct BookSolid {
         return project(CATransform3DConcat(hinge, CATransform3DMakeTranslation(-size.width / 2, 0, depth / 2)))
     }
 
+    /// How much deeper a book is drawn turned than flat, where its pages are only hinted at.
+    static let deepening: CGFloat = 2.6
+
     /// Share of the depth taken by each cover board.
     static let board: CGFloat = 0.07
 
     private func project(_ placed: CATransform3D) -> ProjectionTransform {
         var lens = CATransform3DIdentity
-        lens.m34 = -1 / eye
-        let seen = CATransform3DConcat(CATransform3DConcat(placed, turn), lens)
+        lens.m34 = -(1 - flatness) / eye
+        // The further back, the further up and right.
+        var slant = CATransform3DIdentity
+        let lean = flatness / Self.deepening
+        (slant.m31, slant.m41) = (-lean, lean * depth / 2)
+        (slant.m32, slant.m42) = (lean, -lean * depth / 2)
+        let seen = CATransform3DConcat(CATransform3DConcat(CATransform3DConcat(placed, turn), slant), lens)
         // The page is this much larger than life, being nearer than the middle of the book.
         let nearness = eye / (eye - depth / 2)
         func grown(_ from: CGFloat, _ to: CGFloat) -> CGFloat { from + (to - from) * growth }
@@ -108,11 +123,7 @@ nonisolated struct BookSolid {
     }
 
     /// False once the cover has swung far enough to show its inside.
-    var showsCoverArt: Bool {
-        var solid = self
-        solid.yaw -= opening
-        return solid.isVisible(.front)
-    }
+    var showsCoverArt: Bool { facesReader(coverProjection, size) }
 
     /// Where the book comes to rest when let go: the front (even) or the back (odd), whichever
     /// is nearer.

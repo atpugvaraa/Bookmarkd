@@ -13,6 +13,7 @@ import SwiftUI
 struct SearchView: View {
     @Bindable var store: StoreOf<SearchFeature>
     @State private var scrollOffset: CGFloat = 0
+    @Namespace private var books
 
     var body: some View {
         NavigationStack(path: $store.scope(state: \.path, action: \.path)) {
@@ -38,6 +39,7 @@ struct SearchView: View {
                 BookDetailView(store: store)
             }
         }
+        .environment(\.bookshelf, books)
     }
 
     private var content: some View {

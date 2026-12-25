@@ -217,6 +217,18 @@ struct BookSolidTests {
         #expect(abs(last.x - 393) < 0.01 && abs(last.y - 852) < 0.01)
     }
 
+    @Test("Flat, the front is square on and the pages show above and to the right")
+    func flat() {
+        var book = solid(yaw: 0)
+        book.pitch = 0
+        book.roll = 0
+        book.flatness = 1
+        let front = book.projection(.front)
+        let first = CGPoint.zero.applying(front), last = CGPoint(x: 200, y: 300).applying(front)
+        #expect(first == CGPoint(x: 50, y: 50) && last == CGPoint(x: 250, y: 350))
+        #expect(BookSolid.Face.allCases.filter(book.isVisible) == [.top, .pages, .front])
+    }
+
     @Test("At rest a book has not begun to open")
     func atRest() {
         let shut = BookOpening(progress: 0)

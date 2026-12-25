@@ -6,6 +6,7 @@
 //
 
 import ComposableArchitecture
+import Portal
 import SwiftUI
 
 /// One large book you can turn over in your hand.
@@ -24,6 +25,8 @@ struct TurningBook: View {
     var onOpened: () -> Void = {}
     /// Answers the phone being tilted. Only for the book being looked at.
     var followsPhone = true
+    /// Its part when a book moves between screens.
+    var role = BookRole.source
     var onTap: (() -> Void)?
 
     @State private var ratio: CGFloat?
@@ -38,8 +41,9 @@ struct TurningBook: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var height: CGFloat { width * (ratio ?? BookCover.knownRatio(of: book)) }
-    /// Deeper than on the shelf, where the pages are only hinted at.
-    private var depth: CGFloat { width * BookCard.thickness(pageCount: entry?.totalPages ?? book.pageCount) * 2.6 }
+    private var depth: CGFloat {
+        width * BookCard.thickness(pageCount: entry?.totalPages ?? book.pageCount) * BookSolid.deepening
+    }
     private var showsBack: Bool { !turns.isMultiple(of: 2) }
 
     var body: some View {
@@ -52,6 +56,7 @@ struct TurningBook: View {
                 size: CGSize(width: width, height: height), depth: depth,
                 yaw: BookSolid.restingYaw + Double(turns) * .pi + drag,
                 followsPhone: followsPhone && !isOpen && !reduceMotion,
+                role: role,
                 ratio: $ratio
             )
         }
@@ -147,6 +152,7 @@ private struct PressableSolid: View {
     let depth: CGFloat
     let yaw: Double
     let followsPhone: Bool
+    let role: BookRole
     @Binding var ratio: CGFloat?
 
     @Environment(\.isBookPressed) private var isPressed
@@ -154,11 +160,11 @@ private struct PressableSolid: View {
 
     var body: some View {
         let tilt = followsPhone ? BookTilt.shared.angles : .init()
-        SolidFaces(
+        TravellingBook(faces: SolidFaces(
             book: book, entry: entry, timeRead: timeRead, progress: progress, size: size, depth: depth,
             tilt: tilt.yaw, yaw: yaw, pitch: BookSolid.restingPitch + tilt.pitch,
             opening: isPressed && !reduceMotion ? 0.14 : 0, ratio: $ratio
-        )
+        ), role: role)
         .modifier(WatchesTilt(isOn: followsPhone))
         .animation(.spring(duration: 0.28, bounce: 0.1), value: isPressed)
     }
@@ -183,6 +189,50 @@ private struct WatchesTilt: ViewModifier {
     }
 }
 
+/// A book flies from its source on one screen to its destination on the next, and back.
+enum BookRole { case source, destination }
+
+extension EnvironmentValues {
+    /// Shared by the screens of one tab, so the same book can be found on both.
+    @Entry var bookshelf: Namespace.ID?
+}
+
+/// A book that can fly to another screen.
+///
+/// Portal draws it in a hosting view of its own, where an animation started out here arrives as a
+/// jump to its last frame. So the animation runs on this side, and hands over one pose a frame.
+struct TravellingBook: View, Animatable {
+    var faces: SolidFaces
+    let role: BookRole
+    @Environment(\.bookshelf) private var bookshelf
+
+    var animatableData: SolidFaces.AnimatableData {
+        get { faces.animatableData }
+        set { faces.animatableData = newValue }
+    }
+
+    var body: some View {
+        if let bookshelf {
+            // On the faces themselves, not a wrapper: with the same view at both ends, Portal turns
+            // the book as well as moving it.
+            Group {
+                switch role {
+                case .source: faces.sharedElementSource(id: faces.book.id, in: bookshelf)
+                case .destination: faces.sharedElementDestination(id: faces.book.id, in: bookshelf)
+                }
+            }
+            .transaction { $0.animation = nil }
+            // Portal fades each layer by itself, so the page would show through the cover.
+            .sharedElementFade(.never)
+            // A hosted view would keep touches from the button.
+            .allowsHitTesting(false)
+        } else {
+            faces
+        }
+    }
+}
+
+/// Every book in the app, in any pose.
 struct SolidFaces: View, Animatable {
     /// The whole screen, for a book on its way to being a page.
     struct Stage {
@@ -194,8 +244,10 @@ struct SolidFaces: View, Animatable {
     let entry: ShelfEntry?
     let timeRead: TimeInterval
     let progress: Double?
-    let size: CGSize
-    let depth: CGFloat
+    private(set) var size: CGSize
+    private(set) var depth: CGFloat
+    /// See `BookSolid.flatness`.
+    var flatness: Double = 0
     var stage: Stage?
     /// What the open page shows while it is large.
     var lastPage: UIImage?
@@ -210,21 +262,43 @@ struct SolidFaces: View, Animatable {
     @Environment(\.palette) private var palette
     @Shared(.readerAppearance) private var reader
 
-    var animatableData: AnimatablePair<Double, Double> {
-        get { AnimatablePair(yaw, opening) }
-        set { (yaw, opening) = (newValue.first, newValue.second) }
+    var animatableData: AnimatablePair<AnimatablePair<Double, Double>, AnimatablePair<Double, CGFloat>> {
+        get { AnimatablePair(AnimatablePair(yaw, opening), AnimatablePair(flatness, size.width)) }
+        set {
+            (yaw, opening) = (newValue.first.first, newValue.first.second)
+            flatness = newValue.second.first
+            let scale = size.width > 0 ? newValue.second.second / size.width : 1
+            size = CGSize(width: size.width * scale, height: size.height * scale)
+            depth *= scale
+        }
     }
 
-    /// Room for corners that swing closer.
-    private var frame: CGSize { stage?.screen ?? CGSize(width: size.width * 1.24, height: size.height * 1.16) }
+    private func between(_ turned: CGFloat, _ flat: CGFloat) -> CGFloat { turned + (flat - turned) * flatness }
+
+    /// Room for corners that swing closer. Flat, exactly the book.
+    private var frame: CGSize {
+        if let stage { return stage.screen }
+        let slant = depth / BookSolid.deepening
+        return CGSize(
+            width: between(size.width * 1.24, size.width + slant),
+            height: between(size.height * 1.16, size.height + slant)
+        )
+    }
+
+    private var centre: CGPoint {
+        stage?.centre ?? CGPoint(
+            x: between(frame.width / 2, size.width / 2),
+            y: between(frame.height / 2, frame.height - size.height / 2)
+        )
+    }
 
     private var solid: BookSolid {
         let opened = BookOpening(progress: opening)
-        let facing = stage == nil ? 0 : opened.facing
+        let facing = stage == nil ? flatness : opened.facing
         return BookSolid(
             size: size, depth: depth, yaw: (yaw + tilt) * (1 - facing), pitch: pitch * (1 - facing),
             roll: BookSolid.restingRoll * (1 - facing), opening: opened.coverAngle,
-            centre: stage?.centre ?? CGPoint(x: frame.width / 2, y: frame.height / 2),
+            flatness: flatness, centre: centre,
             growth: stage == nil ? 0 : opened.growth, screen: frame
         )
     }
@@ -232,9 +306,9 @@ struct SolidFaces: View, Animatable {
     var body: some View {
         let solid = solid
         ZStack(alignment: .topLeading) {
-            face(.top, of: solid) { PageStack(isAcross: true) }
-            face(.bottom, of: solid) { PageStack(isAcross: true) }
-            face(.pages, of: solid) { PageStack(isAcross: false) }
+            face(.top, of: solid) { PageStack(isAcross: true, spacing: between(1.5, 5)) }
+            face(.bottom, of: solid) { PageStack(isAcross: true, spacing: between(1.5, 5)) }
+            face(.pages, of: solid) { PageStack(isAcross: false, spacing: between(1.5, 5)) }
             face(.spine, of: solid) { spine }
             face(.front, of: solid) { page }
             BookCover(book: book, size: size, progress: progress, ratio: $ratio)
@@ -266,7 +340,7 @@ struct SolidFaces: View, Animatable {
     private func shade(_ face: BookSolid.Face, _ solid: BookSolid) -> some View {
         let light = SIMD3(-0.12, -0.2, 0.97)
         let lit = (solid.normal(face) * light).sum()
-        return Color.black.opacity(min(max(0.7 - lit, 0) * 0.6, 0.5)).allowsHitTesting(false)
+        return Color.black.opacity(min(max(0.7 - lit, 0) * 0.6, 0.5) * (1 - flatness)).allowsHitTesting(false)
     }
 
     /// The page you left off on, seen for a moment as the cover opens.
@@ -290,12 +364,16 @@ struct SolidFaces: View, Animatable {
     }
 
     private var spine: some View {
-        Color(palette.binding).overlay {
+        // Scaled, because text whose font changes mid-flight keeps its old size until it lands.
+        let scale = min(depth * 0.5, size.height * 0.05) / 16
+        return Color(palette.binding).overlay {
             Text(book.title)
-                .font(.custom(BookmarkdFont.displayName, fixedSize: min(depth * 0.5, size.height * 0.05)))
+                .font(.custom(BookmarkdFont.displayName, fixedSize: 16))
                 .foregroundStyle(Color(palette.onBinding))
                 .lineLimit(1)
-                .frame(width: size.height * 0.84, height: depth)
+                .frame(width: size.height * 0.84 / max(scale, 0.01))
+                .fixedSize()
+                .scaleEffect(scale)
                 .rotationEffect(.degrees(90))
         }
         .clipped()
@@ -321,6 +399,7 @@ struct SolidFaces: View, Animatable {
 private struct PageStack: View {
     /// True for the top and bottom, false for the side.
     let isAcross: Bool
+    let spacing: CGFloat
     @Environment(\.palette) private var palette
 
     var body: some View {
@@ -333,7 +412,7 @@ private struct PageStack: View {
                     ? CGRect(x: 0, y: start, width: size.width, height: thickness)
                     : CGRect(x: start, y: 0, width: thickness, height: size.height))
             }
-            for line in stride(from: board + 1.5, to: depth - board, by: 1.5) {
+            for line in stride(from: board + spacing, to: depth - board, by: spacing) {
                 context.fill(band(line, 0.4), with: .color(.highlight.opacity(0.2)))
             }
             context.fill(band(0, board), with: .color(Color(palette.binding)))

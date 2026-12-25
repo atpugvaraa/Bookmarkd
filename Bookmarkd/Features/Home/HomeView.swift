@@ -25,6 +25,7 @@ struct HomeView: View {
                 BookDetailView(store: store)
             }
         }
+        .environment(\.bookshelf, books)
         .bookImporter(isPresented: $isPickingFile) { send(.filePicked($0)) }
         .fullScreenCover(item: $store.scope(state: \.reader, action: \.reader), onDismiss: { openedID = nil }) { reader in
             ReaderView(store: reader).readerTransition(in: books)

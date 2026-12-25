@@ -71,7 +71,8 @@ struct BookDetailView: View {
                 timeRead: store.sessions.timeRead(in: store.book.id),
                 width: 196,
                 isOpen: isBookOpen,
-                onOpened: { send(.readTapped) }
+                onOpened: { send(.readTapped) },
+                role: .destination
             )
             .frame(maxWidth: .infinity)
             .padding(.top, 28)

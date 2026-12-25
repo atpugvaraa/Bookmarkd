@@ -14,6 +14,7 @@ struct ShelfView: View {
     @Bindable var store: StoreOf<ShelfFeature>
     @State private var scrollOffset: CGFloat = 0
     @State private var isPickingFile = false
+    @Namespace private var books
 
     var body: some View {
         NavigationStack(path: $store.scope(state: \.path, action: \.path)) {
@@ -33,6 +34,7 @@ struct ShelfView: View {
                 BookDetailView(store: store)
             }
         }
+        .environment(\.bookshelf, books)
         .bookImporter(isPresented: $isPickingFile) { send(.filePicked($0)) }
         .alert($store.scope(state: \.alert, action: \.alert))
     }

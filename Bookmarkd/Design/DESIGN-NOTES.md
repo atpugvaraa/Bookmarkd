@@ -135,6 +135,10 @@ rules above where they disagree:
   page grows until it is the screen, over the tab bar; only then does the reader fade in, on the
   same paper. On the way back the page you were on shrinks into the book, it shuts, and the
   bookmark slides to the new place (`BookStage`). Nothing else animates by itself.
+- **A book is one thing, wherever you see it.** Tap it on Home, the shelf or in search and that
+  same book flies to its page, turning as it goes, and flies back (`TravellingBook`, with Portal).
+  So every book is drawn by `SolidFaces`; a new screen uses `BookCard` or `TurningBook`, never its
+  own cover. Text on a book is scaled, not resized, or it stays small until the book lands.
 
 ## Reference points that were ruled out
 

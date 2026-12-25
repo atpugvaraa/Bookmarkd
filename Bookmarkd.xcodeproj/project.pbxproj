@@ -14,6 +14,7 @@
 		77B000212FF0000000000021 /* ReadiumStreamer in Frameworks */ = {isa = PBXBuildFile; productRef = 77B000112FF0000000000011 /* ReadiumStreamer */; };
 		77B000222FF0000000000022 /* ReadiumNavigator in Frameworks */ = {isa = PBXBuildFile; productRef = 77B000122FF0000000000012 /* ReadiumNavigator */; };
 		77B000232FF0000000000023 /* ReadiumZIPFoundation in Frameworks */ = {isa = PBXBuildFile; productRef = 77B000132FF0000000000013 /* ReadiumZIPFoundation */; };
+		77B000242FF0000000000024 /* Portal in Frameworks */ = {isa = PBXBuildFile; productRef = 77B000142FF0000000000014 /* Portal */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -68,6 +69,7 @@
 				77B000212FF0000000000021 /* ReadiumStreamer in Frameworks */,
 				77B000222FF0000000000022 /* ReadiumNavigator in Frameworks */,
 				77B000232FF0000000000023 /* ReadiumZIPFoundation in Frameworks */,
+				77B000242FF0000000000024 /* Portal in Frameworks */,
 			);
 		};
 		77A000062FE0000000000006 /* Frameworks */ = {
@@ -121,6 +123,7 @@
 				77B000112FF0000000000011 /* ReadiumStreamer */,
 				77B000122FF0000000000012 /* ReadiumNavigator */,
 				77B000132FF0000000000013 /* ReadiumZIPFoundation */,
+				77B000142FF0000000000014 /* Portal */,
 			);
 			productName = Bookmarkd;
 			productReference = 77572FCB2FD85CA500AD56DB /* Bookmarkd.app */;
@@ -181,6 +184,7 @@
 				770211692FDEB9C300B01F87 /* XCRemoteSwiftPackageReference "Kingfisher" */,
 				77B000012FF0000000000001 /* XCRemoteSwiftPackageReference "swift-toolkit" */,
 				77B000022FF0000000000002 /* XCRemoteSwiftPackageReference "ZIPFoundation" */,
+				77B000032FF0000000000003 /* XCRemoteSwiftPackageReference "Portal" */,
 			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = 77572FCC2FD85CA500AD56DB /* Products */;
@@ -502,6 +506,14 @@
 /* End XCLocalSwiftPackageReference section */
 
 /* Begin XCRemoteSwiftPackageReference section */
+		77B000032FF0000000000003 /* XCRemoteSwiftPackageReference "Portal" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/Aeastr/Portal.git";
+			requirement = {
+				kind = upToNextMajorVersion;
+				minimumVersion = 7.1.0;
+			};
+		};
 		770211692FDEB9C300B01F87 /* XCRemoteSwiftPackageReference "Kingfisher" */ = {
 			isa = XCRemoteSwiftPackageReference;
 			repositoryURL = "https://github.com/onevcat/Kingfisher.git";
@@ -539,6 +551,11 @@
 /* End XCRemoteSwiftPackageReference section */
 
 /* Begin XCSwiftPackageProductDependency section */
+		77B000142FF0000000000014 /* Portal */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 77B000032FF0000000000003 /* XCRemoteSwiftPackageReference "Portal" */;
+			productName = Portal;
+		};
 		7702116A2FDEB9C300B01F87 /* Kingfisher */ = {
 			isa = XCSwiftPackageProductDependency;
 			package = 770211692FDEB9C300B01F87 /* XCRemoteSwiftPackageReference "Kingfisher" */;
