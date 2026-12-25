@@ -6,6 +6,7 @@
 //
 
 import ComposableArchitecture
+import Foundation
 
 @Reducer
 struct HomeFeature {
@@ -14,6 +15,7 @@ struct HomeFeature {
         @Shared(.shelf) var shelf
         @Shared(.usesSampleLibrary) var usesSampleLibrary
         var path = StackState<BookRoute.State>()
+        @Presents var reader: ReaderFeature.State?
 
         /// What the screen shows. During design exploration this can be the sample library
         /// instead of the real shelf — reading a different array, never writing to disk, so
@@ -30,6 +32,20 @@ struct HomeFeature {
             Array(entries.sorted { $0.dateAdded > $1.dateAdded }.prefix(10))
         }
 
+        /// The book Home opens on: the one last read, or the newest when nothing is started.
+        var leadEntry: ShelfEntry? { activeEntry ?? recentlyAdded.first }
+
+        var alsoReading: [ShelfEntry] {
+            currentlyReading
+                .filter { $0.id != leadEntry?.id }
+                .sorted { $0.dateUpdated > $1.dateUpdated }
+        }
+
+        /// Recent arrivals not already shown further up the screen.
+        var otherRecent: [ShelfEntry] {
+            recentlyAdded.filter { $0.id != leadEntry?.id && $0.status != .reading }
+        }
+
         /// The book the habit-oriented designs foreground.
         var activeEntry: ShelfEntry? {
             currentlyReading.max { $0.dateUpdated < $1.dateUpdated }
@@ -43,8 +59,13 @@ struct HomeFeature {
     enum Action: ViewAction {
         enum View {
             case bookTapped(Book)
+            case readTapped(Book)
+            /// Handled by `AppFeature`, which owns the tabs.
+            case filePicked(URL)
+            case findBooksTapped
         }
         case view(View)
+        case reader(PresentationAction<ReaderFeature.Action>)
         case path(StackActionOf<BookRoute>)
     }
 
@@ -55,10 +76,16 @@ struct HomeFeature {
                 state.path.append(.bookDetail(BookDetailFeature.State(book: book)))
                 return .none
 
-            case .path:
+            case let .view(.readTapped(book)):
+                guard state.shelf[id: book.id]?.file != nil else { return .none }
+                state.reader = ReaderFeature.State(book: book)
+                return .none
+
+            case .path, .reader, .view(.filePicked), .view(.findBooksTapped):
                 return .none
             }
         }
         .forEach(\.path, action: \.path)
+        .ifLet(\.$reader, action: \.reader) { ReaderFeature() }
     }
 }

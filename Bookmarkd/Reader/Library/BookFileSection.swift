@@ -19,36 +19,17 @@ struct BookFileSection: View {
     let onRetry: () -> Void
 
     var body: some View {
-        VStack(spacing: 8) {
+        VStack(spacing: 14) {
             if let file {
-                Button(action: onRead) {
-                    label(readTitle(file), systemImage: "book.pages")
-                        .background(.highlight, in: .rect(cornerRadius: 10))
-                        .foregroundStyle(.accent)
-                }
+                Button((file.progress ?? 0) > 0 ? "Continue reading" : "Read", action: onRead)
+                    .buttonStyle(PrimaryButtonStyle())
                 conversionStatus(file)
             } else {
-                Button(action: onAdd) {
-                    label(isAdding ? "Adding your book…" : "Add EPUB or PDF", systemImage: "doc.badge.plus")
-                        .background(.highlight.opacity(0.12), in: .rect(cornerRadius: 10))
-                        .foregroundStyle(.highlight)
-                }
-                .disabled(isAdding)
+                Button(isAdding ? "Adding your book…" : "Add your EPUB or PDF", action: onAdd)
+                    .buttonStyle(SecondaryButtonStyle())
+                    .disabled(isAdding)
             }
         }
-        .padding(.horizontal)
-    }
-
-    private func label(_ title: String, systemImage: String) -> some View {
-        Label(title, systemImage: systemImage)
-            .fontWeight(.semibold)
-            .frame(maxWidth: .infinity)
-            .padding(.vertical, 12)
-    }
-
-    private func readTitle(_ file: BookFile) -> String {
-        guard let progress = file.progress, progress > 0 else { return "Read" }
-        return "Continue · \(progress.formatted(.percent.precision(.fractionLength(0))))"
     }
 
     @ViewBuilder
@@ -89,9 +70,9 @@ struct BookFileSection: View {
 
 private extension View {
     func statusStyle() -> some View {
-        font(.caption)
-            .foregroundStyle(.highlight)
-            .frame(maxWidth: .infinity)
+        font(.footnote)
+            .foregroundStyle(Color.mutedInk)
+            .frame(maxWidth: 420)
     }
 }
 

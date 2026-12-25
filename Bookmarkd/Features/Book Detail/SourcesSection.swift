@@ -21,8 +21,7 @@ struct SourcesSection: View {
             ForEach(groups, id: \.0) { kind, sources in
                 VStack(alignment: .leading, spacing: 8) {
                     Text(kind.sectionTitle)
-                        .font(.headline)
-                        .foregroundStyle(.highlight)
+                        .displayTitle(22, relativeTo: .title2)
 
                     ForEach(sources) { source in
                         Button {
@@ -54,7 +53,7 @@ struct SourcesSection: View {
                 if let detail = source.detail {
                     Text(detail)
                         .font(.caption)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Color.mutedInk)
                 }
             }
 
@@ -62,11 +61,11 @@ struct SourcesSection: View {
 
             Image(systemName: "arrow.up.right")
                 .font(.caption)
-                .foregroundStyle(.tertiary)
+                .foregroundStyle(Color.mutedInk)
         }
         .padding(.vertical, 10)
         .padding(.horizontal, 14)
-        .background(Color.highlight.opacity(0.08))
+        .background(Color.surface)
         .clipShape(RoundedRectangle(cornerRadius: 10))
     }
 }

@@ -55,7 +55,8 @@ extension OpenLibraryClient: DependencyKey {
             let response: OpenLibraryWork = try await get(url)
             return BookDetail(
                 description: response.description?.text,
-                subjects: response.subjects ?? []
+                // Some are tags for machines, such as `nyt:combined-print=2019-05-05`.
+                subjects: (response.subjects ?? []).filter { !$0.contains("=") }
             )
         }
     )

@@ -5,6 +5,7 @@
 //  Created by Aarav Gupta on 10/06/26.
 //
 
+import Aesthetics
 import ComposableArchitecture
 import SwiftUI
 
@@ -22,22 +23,35 @@ struct ContentView: View {
     private var typeKey: String { "\(displayFontName)|\(bodyFontName)" }
 
     var body: some View {
-        TabView(selection: $store.selectedTab) {
-            Tab("Home", systemImage: "house", value: AppFeature.Tab.home) {
+        let search = store.scope(state: \.search, action: \.search)
+        iOSTabView(
+            selection: $store.selectedTab,
+            accentColor: .highlight,
+            searchText: Binding(
+                get: { search.query },
+                set: { search.send(.view(.queryChanged($0))) }
+            ),
+            searchPrompt: "Title, author or ISBN",
+            onSearchSubmit: { search.send(.view(.searchSubmitted)) }
+        ) {
+            Aesthetics.Tab("Home", systemImage: "house", value: AppFeature.Tab.home) {
                 HomeView(store: store.scope(state: \.home, action: \.home))
                     .id(typeKey)
             }
 
-            Tab("Shelf", systemImage: "books.vertical.fill", value: AppFeature.Tab.shelf) {
+            Aesthetics.Tab("Shelf", systemImage: "books.vertical.fill", value: AppFeature.Tab.shelf) {
                 ShelfView(store: store.scope(state: \.shelf, action: \.shelf))
                     .id(typeKey)
             }
 
-            Tab("Search", systemImage: "magnifyingglass", value: AppFeature.Tab.search, role: .search) {
-                SearchView(store: store.scope(state: \.search, action: \.search))
+            Aesthetics.Tab("Search", systemImage: "magnifyingglass", value: AppFeature.Tab.search, role: .search) {
+                SearchView(store: search)
                     .id(typeKey)
             }
         }
+        .tint(.highlight)
+        // One warm, light look. The reader has its own night theme.
+        .preferredColorScheme(.light)
         .onAppear { send(.onAppear) }
         // An EPUB or PDF opened or shared into the app from somewhere else.
         .onOpenURL { send(.fileOpened($0)) }

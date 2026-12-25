@@ -20,6 +20,14 @@ nonisolated struct ShelfEntry: Identifiable, Equatable, Codable, Sendable {
     /// The user's own copy, when they have imported one. Optional so older shelves still load.
     var file: BookFile?
     
+    /// "Page 39 of 277". Nil before starting.
+    var progressLine: String? {
+        if status == .completed { return "Finished" }
+        if let currentPage, let totalPages { return "Page \(currentPage) of \(totalPages)" }
+        if let currentPage { return "Page \(currentPage)" }
+        return nil
+    }
+
     /// - Parameter now: injected rather than read from the clock so shelf edits are testable.
     init(book: Book, status: ShelfStatus, now: Date) {
         self.id = book.id

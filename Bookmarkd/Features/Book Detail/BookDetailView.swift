@@ -7,29 +7,27 @@
 
 import Aesthetics
 import ComposableArchitecture
-import Kingfisher
 import SwiftUI
 
 @ViewAction(for: BookDetailFeature.self)
 struct BookDetailView: View {
     @Bindable var store: StoreOf<BookDetailFeature>
-    @State private var scrollOffset: CGFloat = 0
+    @Namespace private var books
     @State private var isDescriptionExpanded = false
     @State private var openedSource: BookSource?
     @State private var isPickingFile = false
 
     var body: some View {
-        NavigationBarView(
-            title: store.book.title,
-            titleColor: .highlight,
-            scrollOffset: $scrollOffset,
-            backAction: { send(.backTapped) },
-            backgroundColor: .accent
-        ) {
-            content
-        }
-        // Aesthetics draws its own back button in the bar above.
-        .navigationBarBackButtonHidden(true)
+        ScrollView { content }
+            .clearsTabBar()
+            .scrollIndicators(.hidden)
+            .background(.accent, ignoresSafeAreaEdges: .all)
+            .overlay(alignment: .top) { StatusBarBacking(book: store.book) }
+            .overlay(alignment: .topLeading) { backButton }
+            // The cover's colour runs to the top of the screen, so there is no bar, only a button.
+            .navigationBarBackButtonHidden(true)
+            .toolbar(.hidden, for: .navigationBar)
+            .startsBelowStatusBar()
         .onAppear { send(.onAppear) }
         .sheet(item: $openedSource) { source in
             SafariView(url: source.linkURL)
@@ -37,36 +35,58 @@ struct BookDetailView: View {
         }
         .bookImporter(isPresented: $isPickingFile) { send(.filePicked($0)) }
         .alert($store.scope(state: \.alert, action: \.alert))
-        .fullScreenCover(item: $store.scope(state: \.reader, action: \.reader)) { store in
-            ReaderView(store: store)
+        .fullScreenCover(item: $store.scope(state: \.reader, action: \.reader)) { reader in
+            ReaderView(store: reader)
+                .navigationTransition(.zoom(sourceID: reader.book.id, in: books))
+                .interactiveDismissDisabled()
         }
     }
 
+    private var backButton: some View {
+        Button {
+            send(.backTapped)
+        } label: {
+            Image(systemName: "chevron.left")
+                .font(.body.weight(.semibold))
+                .foregroundStyle(.highlight)
+                .frame(width: 44, height: 44)
+                .background(.accent, in: .circle)
+                // Text scrolls under it on a page of the same colour.
+                .shadow(color: .highlight.opacity(0.22), radius: 6, y: 2)
+        }
+        .accessibilityLabel("Back")
+        .padding(.leading, 16)
+        .padding(.top, 4)
+    }
+
     private var content: some View {
-        VStack(spacing: 20) {
-            cover
+        VStack(spacing: 0) {
+            BookHero(book: store.book) {
+                BookCard(book: store.book, width: 184)
+                    .bookTransitionSource(id: store.book.id, in: books)
+            }
 
             VStack(spacing: 6) {
                 Text(store.book.title)
-                    .font(.title2)
-                    .fontWeight(.bold)
-                    .foregroundStyle(.highlight)
-                    .multilineTextAlignment(.center)
-
+                    .displayTitle(store.book.title.count > 40 ? 26 : 32, relativeTo: .largeTitle)
+                    .accessibilityAddTraits(.isHeader)
                 if !store.book.authors.isEmpty {
                     Text(store.book.authorDisplay)
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
                 }
-
-                if let metadata = store.metadataLine {
-                    Text(metadata)
-                        .font(.caption)
-                        .foregroundStyle(.tertiary)
+                if let line = store.shelf[id: store.book.id]?.progressLine ?? store.metadataLine {
+                    Text(line).monospacedDigit()
                 }
             }
+            .font(.subheadline)
+            .foregroundStyle(Color.mutedInk)
+            .multilineTextAlignment(.center)
+            .padding(.horizontal, 24)
+            .padding(.top, 32)
 
-            VStack(spacing: 10) {
+            VStack(spacing: 12) {
+                if store.shelfStatus == nil {
+                    statusMenu { Text("Add to shelf").primaryButtonLabel() }
+                }
                 BookFileSection(
                     file: store.file,
                     isAdding: store.isAddingFile,
@@ -76,77 +96,73 @@ struct BookDetailView: View {
                     onStop: { send(.stopConversionTapped) },
                     onRetry: { send(.retryConversionTapped) }
                 )
-                shelfSection
+                if let status = store.shelfStatus {
+                    statusMenu {
+                        HStack(spacing: 6) {
+                            Text(status.rawValue)
+                            Image(systemName: "chevron.up.chevron.down").imageScale(.small)
+                        }
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(.highlight)
+                        .padding(.horizontal, 16)
+                        .frame(minHeight: 44)
+                        .contentShape(Rectangle())
+                    }
+                    .accessibilityLabel("Shelf status, \(status.rawValue)")
+                }
             }
+            .padding(.horizontal, 24)
+            .padding(.top, 24)
 
-            if !store.book.isImported {
-                SourcesSection(
-                    groups: store.sourcesByKind,
-                    isLoading: store.isLoadingSources,
-                    onSelect: { openedSource = $0 }
-                )
-            }
-
-            if let description = store.detail?.description, !description.isEmpty {
-                descriptionSection(description)
-            } else if store.isLoadingDetail {
-                ProgressView()
-                    .tint(.highlight)
-                    .padding(.top, 8)
-            }
-
-            if let subjects = store.detail?.subjects, !subjects.isEmpty {
-                subjectSection(subjects)
-            }
-        }
-        .padding()
-    }
-
-    private var cover: some View {
-        KFImage(store.book.displayCoverURL)
-            .resizable()
-            .placeholder { _ in
-                RoundedRectangle(cornerRadius: 8)
-                    .fill(.highlight.opacity(0.1))
-                    .overlay(
-                        Image(systemName: "book.closed.fill")
-                            .font(.system(size: 40))
-                            .foregroundStyle(.highlight.opacity(0.3))
+            VStack(spacing: 32) {
+                if !store.book.isImported {
+                    SourcesSection(
+                        groups: store.sourcesByKind,
+                        isLoading: store.isLoadingSources,
+                        onSelect: { openedSource = $0 }
                     )
+                }
+
+                if let description = store.detail?.description, !description.isEmpty {
+                    descriptionSection(description)
+                } else if store.isLoadingDetail {
+                    ProgressView().tint(.highlight)
+                }
+
+                if let subjects = store.detail?.subjects, !subjects.isEmpty {
+                    subjectSection(subjects)
+                }
             }
-            .aspectRatio(contentMode: .fit)
-            .frame(height: 280)
-            .clipShape(RoundedRectangle(cornerRadius: 8))
-            .shadow(color: .black.opacity(0.2), radius: 8, y: 4)
+            .padding(.horizontal, 24)
+            .padding(.top, 36)
+            .frame(maxWidth: 620)
+        }
+        .padding(.bottom, 40)
     }
 
     private func descriptionSection(_ description: String) -> some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("About")
-                .font(.headline)
-                .foregroundStyle(.highlight)
+            Text("About").displayTitle(22, relativeTo: .title2)
 
             Text(description)
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
+                .lineSpacing(3)
+                .foregroundStyle(Color.mutedInk)
                 .lineLimit(isDescriptionExpanded ? nil : 6)
                 .animation(.default, value: isDescriptionExpanded)
 
             Button(isDescriptionExpanded ? "Show less" : "Show more") {
                 isDescriptionExpanded.toggle()
             }
-            .font(.caption)
-            .fontWeight(.semibold)
+            .font(.subheadline.weight(.semibold))
             .foregroundStyle(.highlight)
+            .frame(minHeight: 44)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private func subjectSection(_ subjects: [String]) -> some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("Subjects")
-                .font(.headline)
-                .foregroundStyle(.highlight)
+            Text("Subjects").displayTitle(22, relativeTo: .title2)
 
             // Cap it: Open Library lists hundreds of subjects for popular works.
             FlowLayout(spacing: 6) {
@@ -156,7 +172,7 @@ struct BookDetailView: View {
                         .foregroundStyle(.highlight)
                         .padding(.horizontal, 10)
                         .padding(.vertical, 5)
-                        .background(Color.highlight.opacity(0.12))
+                        .background(Color.surface)
                         .clipShape(Capsule())
                 }
             }
@@ -164,7 +180,7 @@ struct BookDetailView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    private var shelfSection: some View {
+    private func statusMenu(@ViewBuilder label: () -> some View) -> some View {
         Menu {
             ForEach(ShelfStatus.allCases, id: \.self) { status in
                 Button {
@@ -182,18 +198,8 @@ struct BookDetailView: View {
                 }
             }
         } label: {
-            HStack {
-                Image(systemName: store.shelfStatus?.systemImage ?? "plus")
-                Text(store.shelfStatus?.rawValue ?? "Add to Shelf")
-            }
-            .frame(maxWidth: .infinity)
-            .padding(.vertical, 12)
-            .background(.highlight)
-            .foregroundStyle(.accent)
-            .clipShape(RoundedRectangle(cornerRadius: 10))
-            .fontWeight(.semibold)
+            label()
         }
-        .padding(.horizontal)
     }
 }
 

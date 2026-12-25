@@ -118,6 +118,14 @@ some useful fonts"*, meaning genuine breadth, not because it had a picker.
   a TCA store is coupled to today's UI and cannot be thrown away cheaply, which is what made
   the first ten expensive to iterate on.
 
+## The shipped look
+
+Aarav asked to keep and improve their 3D book, `BookCard`. It is the one object with depth, and
+every screen draws books with it. On Home and Book Detail one large book stands where a flat
+band of its own cover's colour meets the cream page (`BookHero`, `CoverTint`). That band is the
+only place a ground leaves the range above. Everything around the book stays flat: plain text
+filters, one dark button, no cards.
+
 ## Reference points that were ruled out
 
 Asked directly, Aarav rejected all four of the obvious comparisons: **Letterboxd** (dark,

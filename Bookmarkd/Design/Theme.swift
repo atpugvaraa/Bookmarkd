@@ -192,6 +192,19 @@ extension Theme {
     )
 }
 
+// The app's own colours, beside `.accent` (the page) and `.highlight` (ink) in the asset
+// catalogue. The amber theme uses the same page, so designs in the lab sit on the same ground.
+extension Color {
+    /// One step deeper than the page.
+    static let surface = Color(hex: 0xE4CEA4)
+    /// Secondary text. Readable on the page, unlike the system's grey.
+    static let mutedInk = Color(hex: 0x6B5340)
+    static let pageEdge = Color(hex: 0xF9F0DD)
+    static let pageEdgeShade = Color(hex: 0xE6D6B8)
+    /// The binding of a book with no cover art.
+    static let cloth = Color(hex: 0x6A3D2A)
+}
+
 extension EnvironmentValues {
     @Entry var theme: Theme = .paperDaylight
 }

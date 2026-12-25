@@ -7,7 +7,6 @@
 
 import Aesthetics
 import ComposableArchitecture
-import Kingfisher
 import SwiftUI
 
 @ViewAction(for: SearchFeature.self)
@@ -18,23 +17,20 @@ struct SearchView: View {
     var body: some View {
         NavigationStack(path: $store.scope(state: \.path, action: \.path)) {
             NavigationBarView(
-                title: "Search",
-                titleColor: .highlight,
                 scrollOffset: $scrollOffset,
                 backgroundColor: .accent
             ) {
-                content
+                Text("Search")
+                    .displayTitle(34, relativeTo: .largeTitle)
+                    .accessibilityAddTraits(.isHeader)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, 24)
+                    // As tall as the Shelf's title and filters, so the titles line up.
+                    .padding(.bottom, 52)
+            } content: {
+                content.frame(maxHeight: .infinity, alignment: .top)
             }
-            .navigationBarStyle(.search)
-            .navigationBarSearch(
-                text: Binding(
-                    get: { store.query },
-                    set: { send(.queryChanged($0)) }
-                ),
-                prompt: "Search for a book..."
-            ) {
-                send(.searchSubmitted)
-            }
+            .scrollDismissesKeyboard(.immediately)
             .alert($store.scope(state: \.alert, action: \.alert))
         } destination: { store in
             switch store.case {
@@ -47,37 +43,27 @@ struct SearchView: View {
     private var content: some View {
         VStack(spacing: 0) {
             if !store.hasSearched && store.results.isEmpty && !store.isLoading {
-                emptyState
+                message(nil, "Look up any book to see where to read it free, borrow it or buy it.")
             } else if store.isLoading {
-                Spacer()
-                ProgressView("Searching...")
-                    .foregroundStyle(.highlight)
-                Spacer()
+                ProgressView("Searching…")
+                    .foregroundStyle(Color.mutedInk)
+                    .padding(.top, 80)
             } else if store.results.isEmpty && store.hasSearched {
-                Spacer()
-                Text("No books found")
-                    .foregroundStyle(.secondary)
-                Spacer()
+                message("No books found", "Try the title on its own, or the author’s last name.")
             } else {
                 resultsList
             }
         }
     }
 
-    private var emptyState: some View {
-        VStack(spacing: 12) {
-            Spacer()
-            Image(systemName: "book.fill")
-                .font(.system(size: 48))
-                .foregroundStyle(.highlight.opacity(0.4))
-            Text("Search for any book")
-                .font(.headline)
-                .foregroundStyle(.highlight)
-            Text("Find where to read it, buy it, or get it free")
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
-            Spacer()
+    private func message(_ title: String?, _ detail: String) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            if let title { Text(title).displayTitle(28, relativeTo: .title) }
+            Text(detail).foregroundStyle(Color.mutedInk)
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, 24)
+        .padding(.top, 8)
     }
 
     private var resultsList: some View {
@@ -88,11 +74,9 @@ struct SearchView: View {
                 } label: {
                     resultRow(book)
                 }
+                .buttonStyle(.book)
                 // Reaching the last row loads the next page.
                 .onAppear { send(.resultAppeared(book.id)) }
-
-                Divider()
-                    .padding(.leading, 78)
             }
 
             if store.isLoadingPage {
@@ -101,65 +85,36 @@ struct SearchView: View {
                     .padding(.vertical, 16)
             }
         }
+        .padding(.bottom, 32)
     }
 
     private func resultRow(_ book: Book) -> some View {
-        HStack(spacing: 12) {
-            KFImage(book.displayCoverURL)
-                .resizable()
-                .placeholder { _ in
-                    RoundedRectangle(cornerRadius: 4)
-                        .fill(.highlight.opacity(0.1))
-                        .overlay(
-                            Image(systemName: "book.closed.fill")
-                                .foregroundStyle(.highlight.opacity(0.3))
-                        )
-                }
-                .aspectRatio(contentMode: .fill)
-                .frame(width: 50, height: 72)
-                .clipShape(RoundedRectangle(cornerRadius: 4))
+        HStack(spacing: 18) {
+            BookCard(book: book, width: 56)
+                .frame(width: 60)
 
-            VStack(alignment: .leading, spacing: 4) {
+            VStack(alignment: .leading, spacing: 3) {
                 Text(book.title)
-                    .font(.subheadline)
-                    .fontWeight(.semibold)
-                    .foregroundStyle(.highlight)
+                    .displayTitle(19, relativeTo: .headline)
                     .lineLimit(2)
-
                 if !book.authors.isEmpty {
-                    Text(book.authorDisplay)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
+                    Text(book.authorDisplay).lineLimit(1)
                 }
-
-                HStack(spacing: 6) {
-                    if let year = book.firstPublishYear {
-                        Text(String(year))
-                            .font(.caption2)
-                            .foregroundStyle(.tertiary)
-                    }
-                    if book.isFreeToRead {
-                        Text("Free")
-                            .font(.caption2)
-                            .fontWeight(.semibold)
-                            .foregroundStyle(.accent)
-                            .padding(.horizontal, 6)
-                            .padding(.vertical, 2)
-                            .background(Color.highlight)
-                            .clipShape(Capsule())
-                    }
+                if let year = book.firstPublishYear {
+                    Text(book.isFreeToRead ? "\(String(year)), free to read" : String(year))
+                } else if book.isFreeToRead {
+                    Text("Free to read")
                 }
             }
+            .font(.subheadline)
+            .foregroundStyle(Color.mutedInk)
+            .multilineTextAlignment(.leading)
 
-            Spacer()
-
-            Image(systemName: "chevron.right")
-                .font(.caption)
-                .foregroundStyle(.tertiary)
+            Spacer(minLength: 0)
         }
-        .padding(.vertical, 8)
-        .padding(.horizontal, 16)
+        .padding(.vertical, 12)
+        .padding(.horizontal, 24)
+        .accessibilityElement(children: .combine)
     }
 }
 

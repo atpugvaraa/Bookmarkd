@@ -116,7 +116,7 @@ nonisolated enum HomeDesign: String, CaseIterable, Identifiable, Sendable {
     /// What this design looks like from across the room, in one line. Shown in the lab panel.
     var axis: String {
         switch self {
-        case .current: "The shipped layout"
+        case .current: "The book you’re reading, standing on its own cover’s colour"
         case .nightcap: "Asks you a question, everything in thumb reach"
         case .epigraph: "The book's own opening lines, set large"
         case .marginalia: "Your notes are the content; the book is context"
@@ -137,7 +137,7 @@ nonisolated enum HomeDesign: String, CaseIterable, Identifiable, Sendable {
 
     var theme: Theme {
         switch self {
-        case .current: .paperDaylight
+        case .current: .amber
         case .nightcap, .wall: .caramel
         case .epigraph, .bands: .latte
         case .marginalia, .lean: .cortado
@@ -151,7 +151,7 @@ nonisolated enum HomeDesign: String, CaseIterable, Identifiable, Sendable {
     var coordinate: Coordinate {
         switch self {
         case .current:
-            Coordinate(lead: .library, composition: .singleColumn, imagery: .large, ground: "paperDaylight", form: .softRaised)
+            Coordinate(lead: .oneBook, composition: .centred, imagery: .large, ground: "amber", form: .sharpFlat)
         case .nightcap:
             Coordinate(lead: .question, composition: .bottomAnchored, imagery: .none, ground: "caramel", form: .roundFloating)
         case .epigraph:

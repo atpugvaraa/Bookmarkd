@@ -78,6 +78,13 @@ struct AppFeature {
                 state.selectedTab = .shelf
                 return .send(.shelf(.view(.filePicked(url))))
 
+            case let .home(.view(.filePicked(url))):
+                return .send(.view(.fileOpened(url)))
+
+            case .home(.view(.findBooksTapped)):
+                state.selectedTab = .search
+                return .none
+
             case let .conversionProgressed(id, fraction):
                 guard state.convertingID == id else { return .none }
                 state.$conversionProgress.withLock { $0[id] = fraction }
