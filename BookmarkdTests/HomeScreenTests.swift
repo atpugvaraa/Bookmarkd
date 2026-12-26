@@ -186,18 +186,18 @@ struct BookSolidTests {
         #expect(length(corner(0, 300), corner(200, 300)) > length(corner(0, 0), corner(200, 0)))
     }
 
-    @Test("The book turns against the phone, within limits, and eases back")
+    @Test("The book turns with the phone, within limits, and eases back")
     func tilt() {
         var tilt = BookTilt.Angles()
         tilt.turn(across: 0.5, up: 0.5, seconds: 0.1)
-        #expect(tilt.yaw < 0 && tilt.pitch > 0)
+        #expect(tilt.yaw > 0 && tilt.pitch < 0)
 
         let before = tilt
         for _ in 0..<600 { tilt.turn(across: 0, up: 0, seconds: 1.0 / 60) }
         #expect(abs(tilt.yaw) < abs(before.yaw) / 5 && abs(tilt.pitch) < abs(before.pitch) / 5)
 
         for _ in 0..<600 { tilt.turn(across: 9, up: 9, seconds: 1.0 / 60) }
-        #expect(tilt.yaw == -BookTilt.Angles.maximumYaw && tilt.pitch == BookTilt.Angles.maximumPitch)
+        #expect(tilt.yaw == BookTilt.Angles.maximumYaw && tilt.pitch == -BookTilt.Angles.maximumPitch)
     }
 
     @Test("Fully open, the page is exactly the screen, wherever the book was")

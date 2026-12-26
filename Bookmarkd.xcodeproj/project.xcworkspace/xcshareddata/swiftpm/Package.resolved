@@ -1,5 +1,5 @@
 {
-  "originHash" : "73ed9ec35ec0279836a6eabdcf4c979eedc86326e740efebb850a353db3a78b7",
+  "originHash" : "3443abf56ca9c51ea45ae8dd9c0cdb8f89349ec680b94a035b8c8beb2c141e9b",
   "pins" : [
     {
       "identity" : "combine-schedulers",
@@ -58,10 +58,9 @@
     {
       "identity" : "portal",
       "kind" : "remoteSourceControl",
-      "location" : "https://github.com/Aeastr/Portal.git",
+      "location" : "https://github.com/atpugvaraa/Portal.git",
       "state" : {
-        "revision" : "3c9d33ae020a5d42a04ef40185ee8ddfa92b1ce7",
-        "version" : "7.1.0"
+        "revision" : "a2cdbd24c7be64fc683842ea5a60f6f3f4d7c528"
       }
     },
     {

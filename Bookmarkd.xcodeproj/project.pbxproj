@@ -508,10 +508,10 @@
 /* Begin XCRemoteSwiftPackageReference section */
 		77B000032FF0000000000003 /* XCRemoteSwiftPackageReference "Portal" */ = {
 			isa = XCRemoteSwiftPackageReference;
-			repositoryURL = "https://github.com/Aeastr/Portal.git";
+			repositoryURL = "https://github.com/atpugvaraa/Portal.git";
 			requirement = {
-				kind = upToNextMajorVersion;
-				minimumVersion = 7.1.0;
+				kind = revision;
+				revision = a2cdbd24c7be64fc683842ea5a60f6f3f4d7c528;
 			};
 		};
 		770211692FDEB9C300B01F87 /* XCRemoteSwiftPackageReference "Kingfisher" */ = {

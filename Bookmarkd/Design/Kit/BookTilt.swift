@@ -33,15 +33,15 @@ final class BookTilt {
         /// Seconds for a held tilt to fade to about a third.
         static let settling = 5.0
 
-        /// The book turns against the phone, as it would if it stood still behind the glass.
+        /// The book turns with the phone, further than the phone did, as if you held the book itself.
         ///
         /// - Parameters:
         ///   - across: turning speed about the screen's sideways axis, radians a second.
         ///   - up: turning speed about the screen's upright axis.
         mutating func turn(across: Double, up: Double, seconds: Double) {
             let fade = exp(-seconds / Self.settling)
-            yaw = min(max(yaw * fade - up * seconds, -Self.maximumYaw), Self.maximumYaw)
-            pitch = min(max(pitch * fade + across * seconds, -Self.maximumPitch), Self.maximumPitch)
+            yaw = min(max(yaw * fade + up * seconds, -Self.maximumYaw), Self.maximumYaw)
+            pitch = min(max(pitch * fade - across * seconds, -Self.maximumPitch), Self.maximumPitch)
         }
     }
 

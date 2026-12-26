@@ -28,6 +28,8 @@ struct ShelfView: View {
             } content: {
                 content.frame(maxHeight: .infinity, alignment: .top)
             }
+            // Or iOS puts the tab bar's search field in it, over the shelf.
+            .toolbar(.hidden, for: .navigationBar)
         } destination: { store in
             switch store.case {
             case let .bookDetail(store):
