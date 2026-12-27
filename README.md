@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="Bookmarkd/Assets.xcassets/AppIcon.appiconset/Bookmarkd%20logo.png" width="128" alt="Bookmarkd app icon">
+  <img src="docs/icon.png" width="128" alt="Bookmarkd app icon">
 </p>
 
 <h1 align="center">Bookmarkd</h1>
